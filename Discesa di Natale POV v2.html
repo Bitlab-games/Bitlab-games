@@ -1,0 +1,1452 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Discesa di Natale POV</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Inter:wght@500;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #071226;
+            font-family: 'Inter', sans-serif;
+            color: #f8fafc;
+        }
+        .font-xmas {
+            font-family: 'Mountains of Christmas', cursive;
+        }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        /* Subtle radial speed lines overlay */
+        #speed-lines {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            opacity: 0;
+            z-index: 12;
+            background: repeating-conic-gradient(
+                from 0deg at 50% 50%,
+                rgba(255, 255, 255, 0) 0deg,
+                rgba(255, 255, 255, 0) 6deg,
+                rgba(224, 242, 254, 0.22) 6.6deg,
+                rgba(255, 255, 255, 0) 7.4deg
+            );
+            mask-image: radial-gradient(circle, transparent 48%, black 92%);
+            -webkit-mask-image: radial-gradient(circle, transparent 48%, black 92%);
+            transition: opacity 0.15s ease;
+        }
+        /* Impact snow flash */
+        #crash-flash {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(186,230,253,0.8) 55%, rgba(239,68,68,0.45) 100%);
+            opacity: 0;
+            z-index: 18;
+            transition: opacity 0.12s ease-out;
+        }
+        .glass-xmas {
+            background: rgba(10, 22, 42, 0.82);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(251, 191, 36, 0.45);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+        .btn-xmas {
+            background: linear-gradient(180deg, #dc2626 0%, #991b1b 100%);
+            border: 2px solid #fde68a;
+            box-shadow: 0 8px 24px rgba(220, 38, 38, 0.45), inset 0 1px 0 rgba(255,255,255,0.35);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .btn-xmas:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 12px 30px rgba(220, 38, 38, 0.65), inset 0 1px 0 rgba(255,255,255,0.45);
+        }
+        .hud-pill {
+            background: rgba(9, 19, 36, 0.72);
+            border: 1px solid rgba(253, 230, 138, 0.35);
+            backdrop-filter: blur(8px);
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+    <div id="speed-lines"></div>
+    <div id="crash-flash"></div>
+
+    <!-- HUD di gioco -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-5">
+        <div class="flex justify-between items-start gap-2">
+            <!-- Distanza e Velocità -->
+            <div class="hud-pill rounded-2xl px-4 py-2.5 flex items-center gap-4 sm:gap-6">
+                <div>
+                    <div class="text-[10px] font-bold tracking-widest text-amber-300 uppercase">Distanza</div>
+                    <div class="text-2xl sm:text-3xl font-extrabold leading-none text-white">
+                        <span id="hud-dist">0</span><span class="text-sm font-semibold text-sky-200 ml-1">m</span>
+                    </div>
+                </div>
+                <div class="h-8 w-px bg-amber-200/25"></div>
+                <div>
+                    <div class="text-[10px] font-bold tracking-widest text-sky-300 uppercase">Velocità</div>
+                    <div class="text-xl sm:text-2xl font-extrabold leading-none text-sky-100">
+                        <span id="hud-speed">0</span><span class="text-xs font-semibold text-sky-300 ml-1">km/h</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Record, Regali & Audio -->
+            <div class="flex items-center gap-2">
+                <div class="hud-pill rounded-2xl px-3.5 py-2 text-right">
+                    <div class="text-[10px] font-bold tracking-widest text-amber-300 uppercase">Record</div>
+                    <div class="text-lg sm:text-xl font-extrabold leading-none text-amber-200">
+                        <span id="hud-best">0</span><span class="text-xs ml-0.5">m</span>
+                    </div>
+                </div>
+                <div class="hud-pill rounded-2xl px-3 py-2 text-center">
+                    <div class="text-[10px] font-bold tracking-widest text-rose-300 uppercase">Regali</div>
+                    <div class="text-lg sm:text-xl font-extrabold leading-none text-rose-200" id="hud-gifts">0</div>
+                </div>
+                <button id="btn-mute" class="pointer-events-auto hud-pill rounded-xl p-2.5 text-lg hover:bg-slate-800/80 transition cursor-pointer" title="Attiva/Disattiva audio">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- Popup Nuovo Record / Bonus Regalo -->
+        <div id="banner-popup" class="hidden self-center font-xmas text-3xl sm:text-5xl font-bold text-amber-300 drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)] tracking-wide">
+            NUOVO RECORD!
+        </div>
+
+        <!-- Controlli touch su mobile -->
+        <div class="flex sm:hidden justify-between items-end w-full pb-1 pointer-events-auto">
+            <div class="flex gap-2">
+                <button id="touch-left" class="hud-pill w-14 h-14 rounded-2xl text-2xl font-bold active:bg-amber-500/40">◀</button>
+                <button id="touch-right" class="hud-pill w-14 h-14 rounded-2xl text-2xl font-bold active:bg-amber-500/40">▶</button>
+            </div>
+            <button id="touch-jump" class="hud-pill px-5 h-14 rounded-2xl text-sm font-bold text-amber-200 active:bg-amber-500/40">SALTA</button>
+        </div>
+    </div>
+
+    <!-- Schermata Iniziale -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/45 backdrop-blur-[2px]">
+        <div class="glass-xmas rounded-3xl max-w-md w-full p-6 sm:p-8 text-center">
+            <div class="text-xs font-bold tracking-[0.28em] text-amber-300 uppercase mb-1">❄️ Edizione Invernale 3D ❄️</div>
+            <h1 class="font-xmas text-5xl sm:text-6xl font-bold text-white leading-tight drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)]">
+                Discesa di Natale <span class="text-amber-300">POV</span>
+            </h1>
+            <p class="text-sky-100/90 text-sm mt-3 mb-5">
+                Sfreccia giù dalla montagna sulla tua slitta di legno, schiva alberi addobbati, pupazzi di neve e rocce, e batti il tuo record!
+            </p>
+            <div class="bg-slate-950/60 border border-amber-200/20 rounded-xl px-4 py-2.5 text-xs text-sky-100 mb-6 flex justify-around">
+                <span><strong class="text-amber-300">A / D</strong> o <strong class="text-amber-300">Frecce</strong>: Sterza</span>
+                <span><strong class="text-amber-300">Spazio / W</strong>: Salta</span>
+            </div>
+            <div class="text-xs text-amber-200/90 font-semibold mb-4">
+                Record attuale: <span id="start-best" class="text-amber-300 font-bold">0</span> m
+            </div>
+            <button id="btn-start" class="btn-xmas font-xmas text-3xl font-bold text-amber-50 px-10 py-3 rounded-2xl w-full cursor-pointer tracking-wider">
+                GIOCA
+            </button>
+        </div>
+    </div>
+
+    <!-- Schermata Game Over (clicca ovunque per ricominciare) -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm cursor-pointer">
+        <div class="glass-xmas rounded-3xl max-w-md w-full p-6 sm:p-8 text-center">
+            <div id="go-badge" class="hidden text-xs font-extrabold tracking-[0.25em] text-amber-300 uppercase mb-1 animate-pulse">
+                ✨ Nuovo Record Personale! ✨
+            </div>
+            <h2 class="font-xmas text-5xl font-bold text-red-400 drop-shadow-[0_4px_10px_rgba(0,0,0,0.8)] mb-2">
+                Che Schianto!
+            </h2>
+            <p class="text-sky-100/90 text-sm mb-5">
+                Sei stato catapultato fuori dalla slitta!
+            </p>
+            <div class="grid grid-cols-3 gap-2.5 bg-slate-950/70 border border-amber-200/20 rounded-2xl p-4 mb-6">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-sky-300">Distanza</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-white"><span id="go-dist">0</span>m</div>
+                </div>
+                <div class="border-x border-slate-700/80">
+                    <div class="text-[10px] font-bold uppercase text-amber-300">Record</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-amber-300"><span id="go-best">0</span>m</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-rose-300">Regali</div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-rose-300" id="go-gifts">0</div>
+                </div>
+            </div>
+            <button id="btn-restart" class="btn-xmas font-xmas text-3xl font-bold text-amber-50 px-8 py-3 rounded-2xl w-full cursor-pointer tracking-wider">
+                RICOMINCIA
+            </button>
+            <div class="text-[11px] text-sky-200/75 mt-3">
+                Clicca ovunque o premi <strong>Spazio</strong> / <strong>Invio</strong>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // COSTANTI E SALVATAGGIO RECORD
+        // ============================================================
+        const STORAGE_KEY = 'discesa_natale_pov_best_m';
+        const SLOPE_HALF_WIDTH = 16;
+        const PLAYER_MIN_X = -13.2;
+        const PLAYER_MAX_X = 13.2;
+        const BASE_SPEED = 24;
+        const MAX_SPEED = 90.9; // 200 km/h cap fisso (90.9 * 2.2 ≈ 200)
+        const GRAVITY = 28;
+        const JUMP_VELOCITY = 11.8;
+        const JUMP_DURATION = 0.56; // salto rapido e armonico
+
+        let bestDistance = 0;
+        try {
+            bestDistance = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0;
+        } catch (e) { bestDistance = 0; }
+
+        // ============================================================
+        // AUDIO SINTETIZZATO (Web Audio API)
+        // ============================================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.windGain = null;
+                this.windFilter = null;
+                this.started = false;
+            }
+            init() {
+                if (this.ctx) return;
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                this.ctx = new AudioCtx();
+                const bufferSize = this.ctx.sampleRate * 2;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                this.noiseBuffer = buffer;
+            }
+            startAmbience() {
+                if (!this.ctx || this.started) return;
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+                this.started = true;
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.noiseBuffer;
+                src.loop = true;
+                this.windFilter = this.ctx.createBiquadFilter();
+                this.windFilter.type = 'bandpass';
+                this.windFilter.frequency.value = 320;
+                this.windFilter.Q.value = 0.7;
+                this.windGain = this.ctx.createGain();
+                this.windGain.gain.value = 0.0;
+                src.connect(this.windFilter);
+                this.windFilter.connect(this.windGain);
+                this.windGain.connect(this.ctx.destination);
+                src.start();
+            }
+            updateWind(speed, active) {
+                if (!this.windGain || !this.windFilter || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                if (this.muted || !active) {
+                    this.windGain.gain.setTargetAtTime(0, now, 0.14);
+                    return;
+                }
+                // Suono fisso, basso e costante per tutta la discesa (non aumenta con la velocità)
+                this.windFilter.frequency.setTargetAtTime(340, now, 0.2);
+                this.windGain.gain.setTargetAtTime(0.045, now, 0.2);
+            }
+            playJump() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(190, now);
+                osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+                g.gain.setValueAtTime(0.11, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                osc.connect(g); g.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.19);
+            }
+            playGift() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [587.33, 880, 1174.66].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.055);
+                    g.gain.setValueAtTime(0.14, now + i * 0.055);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.055 + 0.35);
+                    osc.connect(g); g.connect(this.ctx.destination);
+                    osc.start(now + i * 0.055); osc.stop(now + i * 0.055 + 0.36);
+                });
+            }
+            playNewRecord() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const g = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + i * 0.08);
+                    g.gain.setValueAtTime(0.13, now + i * 0.08);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.45);
+                    osc.connect(g); g.connect(this.ctx.destination);
+                    osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.46);
+                });
+            }
+            playCrash() {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                // Deep thud
+                const osc = this.ctx.createOscillator();
+                const g = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.35);
+                g.gain.setValueAtTime(0.32, now);
+                g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                osc.connect(g); g.connect(this.ctx.destination);
+                osc.start(now); osc.stop(now + 0.4);
+                // Crunch noise
+                const src = this.ctx.createBufferSource();
+                src.buffer = this.noiseBuffer;
+                const flt = this.ctx.createBiquadFilter();
+                flt.type = 'lowpass'; flt.frequency.setValueAtTime(1800, now);
+                const ng = this.ctx.createGain();
+                ng.gain.setValueAtTime(0.35, now);
+                ng.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                src.connect(flt); flt.connect(ng); ng.connect(this.ctx.destination);
+                src.start(now); src.stop(now + 0.3);
+            }
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+        }
+        const sfx = new SoundEngine();
+
+        // ============================================================
+        // VARIABILI THREE.JS & STATO DI GIOCO
+        // ============================================================
+        let scene, camera, renderer;
+        let sledGroup, snowParticles, snowPositions;
+        let groundTiles = [], sideDecor = [], obstacles = [], gifts = [], crashParticles = [];
+        let bannerTimeout = null;
+        let hemiLight, moonLight, starsMesh, moonMesh, auroraMesh;
+        let worldTravelZ = 0;
+
+        const clock = new THREE.Clock();
+        let gameState = 'menu'; // 'menu' | 'playing' | 'crashing' | 'gameover'
+
+        let speed = BASE_SPEED;
+        let distance = 0;
+        let giftCount = 0;
+        let runTime = 0; // tempo trascorso per il ciclo 40s notte / 40s giorno / 40s tramonto
+        let isNewRecord = false;
+        let recordCelebrated = false;
+        let nextSpawnZ = -35;
+        let shakeAmount = 0;
+        let landingBounce = 0;
+        let boostTimer = 0;
+
+        // Player state on sled
+        const player = {
+            x: 0,
+            vx: 0,
+            y: 0,
+            vy: 0,
+            onGround: true,
+            jumpTime: 0,
+            tilt: 0
+        };
+
+        // Dramatic ejection camera state
+        const eject = {
+            active: false,
+            timer: 0,
+            pos: new THREE.Vector3(),
+            vel: new THREE.Vector3(),
+            rot: new THREE.Euler(),
+            spinVel: new THREE.Vector3()
+        };
+
+        const keys = { left: false, right: false, jump: false };
+
+        // UI refs
+        const canvas = document.getElementById('game-canvas');
+        const hud = document.getElementById('hud');
+        const startScreen = document.getElementById('start-screen');
+        const gameOverScreen = document.getElementById('gameover-screen');
+        const speedLines = document.getElementById('speed-lines');
+        const crashFlash = document.getElementById('crash-flash');
+        const bannerPopup = document.getElementById('banner-popup');
+        const btnMute = document.getElementById('btn-mute');
+
+        document.getElementById('start-best').textContent = bestDistance;
+        document.getElementById('hud-best').textContent = bestDistance;
+
+        // ============================================================
+        // TEXTURE PROCEDURALI
+        // ============================================================
+        function createSnowSlopeTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+            const ctx = c.getContext('2d');
+            ctx.fillStyle = '#e6f0fa';
+            ctx.fillRect(0, 0, 512, 512);
+            // Soft groomed ski tracks
+            ctx.fillStyle = 'rgba(186, 212, 238, 0.45)';
+            for (let x = 0; x < 512; x += 32) {
+                ctx.fillRect(x, 0, 8, 512);
+            }
+            for (let i = 0; i < 650; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.65)' : 'rgba(170,200,230,0.28)';
+                ctx.fillRect(Math.random() * 512, Math.random() * 512, 4 + Math.random() * 12, 8 + Math.random() * 20);
+            }
+            const tex = new THREE.CanvasTexture(c);
+            tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(2, 2);
+            return tex;
+        }
+
+        function createAuroraTexture() {
+            const c = document.createElement('canvas'); c.width = 512; c.height = 128;
+            const ctx = c.getContext('2d');
+            const grad = ctx.createLinearGradient(0, 0, 512, 0);
+            grad.addColorStop(0, 'rgba(16, 185, 129, 0)');
+            grad.addColorStop(0.25, 'rgba(52, 211, 153, 0.45)');
+            grad.addColorStop(0.55, 'rgba(56, 189, 248, 0.45)');
+            grad.addColorStop(0.8, 'rgba(167, 139, 250, 0.35)');
+            grad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 512, 128);
+            // Vertical fade
+            ctx.globalCompositeOperation = 'destination-in';
+            const vg = ctx.createLinearGradient(0, 0, 0, 128);
+            vg.addColorStop(0, 'rgba(0,0,0,0)');
+            vg.addColorStop(0.45, 'rgba(0,0,0,1)');
+            vg.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = vg;
+            ctx.fillRect(0, 0, 512, 128);
+            return new THREE.CanvasTexture(c);
+        }
+
+        // ============================================================
+        // COSTRUZIONE SCENA, SLITTA E OGGETTI NATALIZI
+        // ============================================================
+        let slopeMat;
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x09162e);
+            scene.fog = new THREE.FogExp2(0x0f2447, 0.0052);
+
+            camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 340);
+            camera.rotation.order = 'YXZ';
+            scene.add(camera);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+            // Lighting
+            hemiLight = new THREE.HemisphereLight(0xbde0ff, 0x1e2e4a, 0.92);
+            scene.add(hemiLight);
+            moonLight = new THREE.DirectionalLight(0xe0f2fe, 0.85);
+            moonLight.position.set(20, 45, 25);
+            scene.add(moonLight);
+
+            // Sky stars, moon & subtle aurora
+            buildNightSky();
+
+            // Slope tiles (profondità estesa)
+            slopeMat = new THREE.MeshStandardMaterial({
+                map: createSnowSlopeTexture(),
+                color: 0xeaf4ff,
+                roughness: 0.85,
+                metalness: 0.05
+            });
+            for (let i = 0; i < 8; i++) {
+                const tile = createSlopeTile(-i * 40);
+                groundTiles.push(tile);
+                scene.add(tile);
+            }
+
+            // Wooden sled POV attached to camera
+            buildSledPOV();
+
+            // Falling snow
+            buildSnowfall();
+
+            // Pre-populate side decorations and gentle starting track
+            for (let z = 10; z > -260; z -= 14) {
+                spawnSideDecor(z);
+            }
+
+            setupEvents();
+            animate();
+        }
+
+        function buildNightSky() {
+            // Stars
+            const starGeo = new THREE.BufferGeometry();
+            const starPos = new Float32Array(700 * 3);
+            for (let i = 0; i < 700; i++) {
+                starPos[i * 3] = (Math.random() - 0.5) * 360;
+                starPos[i * 3 + 1] = 28 + Math.random() * 110;
+                starPos[i * 3 + 2] = -90 - Math.random() * 210;
+            }
+            starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+            starsMesh = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.8, transparent: true, opacity: 0.88 }));
+            scene.add(starsMesh);
+
+            // Moon
+            moonMesh = new THREE.Mesh(
+                new THREE.SphereGeometry(9.5, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xfff8d6 })
+            );
+            moonMesh.position.set(-72, 68, -260);
+            scene.add(moonMesh);
+
+            // Aurora ribbon
+            auroraMesh = new THREE.Mesh(
+                new THREE.PlaneGeometry(260, 42),
+                new THREE.MeshBasicMaterial({ map: createAuroraTexture(), transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false })
+            );
+            auroraMesh.position.set(16, 56, -245);
+            auroraMesh.rotation.z = -0.07;
+            scene.add(auroraMesh);
+
+            // Montagne innevate sullo sfondo (parallasse lontana su due livelli)
+            const farMtnMat = new THREE.MeshStandardMaterial({ color: 0x162b4d, roughness: 0.95, flatShading: true });
+            const nearMtnMat = new THREE.MeshStandardMaterial({ color: 0x243e66, roughness: 0.92, flatShading: true });
+            const capMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.9, flatShading: true });
+
+            for (let i = 0; i < 14; i++) {
+                const isFar = i % 2 === 0;
+                const h = isFar ? (52 + Math.random() * 34) : (34 + Math.random() * 26);
+                const r = isFar ? (28 + Math.random() * 18) : (20 + Math.random() * 14);
+                const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), isFar ? farMtnMat : nearMtnMat);
+                const mx = (i - 6.5) * 28 + (Math.random() - 0.5) * 14;
+                const mz = isFar ? (-275 - Math.random() * 35) : (-225 - Math.random() * 30);
+                m.position.set(mx, h * 0.42 - 8, mz);
+                scene.add(m);
+
+                const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.36, 5), capMat);
+                cap.position.set(mx, h * 0.42 - 8 + h * 0.32, mz);
+                scene.add(cap);
+            }
+        }
+
+        function createSlopeTile(zPos) {
+            const g = new THREE.Group();
+            // Pista suddivisa per seguire il dislivello senza fessure orizzontali
+            const tileMat = slopeMat.clone();
+            tileMat.side = THREE.DoubleSide;
+            const floorGeo = new THREE.PlaneGeometry(SLOPE_HALF_WIDTH * 2 + 22, 42, 1, 10);
+            floorGeo.rotateX(-Math.PI / 2);
+            const floor = new THREE.Mesh(floorGeo, tileMat);
+            g.add(floor);
+
+            // Pendii laterali innevati aperti (anch'essi suddivisi per continuità)
+            const slopeMatSide = new THREE.MeshStandardMaterial({ color: 0xdcebf7, roughness: 0.92, flatShading: true, side: THREE.DoubleSide });
+            const moundMat = new THREE.MeshStandardMaterial({ color: 0xcde0f2, roughness: 0.95, flatShading: true });
+            const sideFields = [];
+            [-1, 1].forEach(side => {
+                const openGeo = new THREE.PlaneGeometry(70, 42, 1, 10);
+                openGeo.rotateX(-Math.PI / 2);
+                const openField = new THREE.Mesh(openGeo, slopeMatSide);
+                openField.rotation.y = side * 0.04;
+                openField.position.set(side * (SLOPE_HALF_WIDTH + 34), -0.32, 0);
+                g.add(openField);
+                sideFields.push(openField);
+
+                // Cumuli di neve naturali lungo il bordo
+                for (let m = 0; m < 3; m++) {
+                    const mound = new THREE.Mesh(new THREE.SphereGeometry(2.6 + Math.random() * 1.4, 7, 5), moundMat);
+                    mound.scale.set(1.8, 0.45, 2.2);
+                    mound.position.set(side * (SLOPE_HALF_WIDTH + 3.2 + m * 2.1), 0.1, -14 + m * 14);
+                    g.add(mound);
+                }
+            });
+
+            g.userData = { floor, sideFields };
+            g.position.z = zPos;
+            return g;
+        }
+        // Ciclo preciso a tempo: 40s Notte -> 40s Giorno -> 40s Tramonto (120s totali)
+        function smoothstep01(t) {
+            const x = Math.max(0, Math.min(1, t));
+            return x * x * (3 - 2 * x);
+        }
+
+        function updateDayNightCycle(elapsedSec) {
+            const cycle = ((elapsedSec % 120) + 120) % 120; // 0..120
+            const nightSky = new THREE.Color(0x09162e);
+            const daySky = new THREE.Color(0x8ecae6);
+            const sunsetSky = new THREE.Color(0xf97316);
+
+            const nightFog = new THREE.Color(0x0f2447);
+            const dayFog = new THREE.Color(0xcbe6f7);
+            const sunsetFog = new THREE.Color(0xfb923c);
+
+            let skyCol, fogCol, dayFactor, nightVis;
+            const trans = 10; // durata transizione morbida in secondi tra una fase e l'altra
+
+            if (cycle < 40) {
+                // NOTTE (0..40s), con alba morbida negli ultimi 10s
+                const k = cycle > 40 - trans ? smoothstep01((cycle - (40 - trans)) / trans) : 0;
+                skyCol = nightSky.clone().lerp(daySky, k);
+                fogCol = nightFog.clone().lerp(dayFog, k);
+                dayFactor = k;
+                nightVis = 1 - k;
+            } else if (cycle < 80) {
+                // GIORNO (40..80s), con transizione al tramonto negli ultimi 10s
+                const k = cycle > 80 - trans ? smoothstep01((cycle - (80 - trans)) / trans) : 0;
+                skyCol = daySky.clone().lerp(sunsetSky, k);
+                fogCol = dayFog.clone().lerp(sunsetFog, k);
+                dayFactor = 1 - k * 0.45;
+                nightVis = k * 0.25;
+            } else {
+                // TRAMONTO (80..120s), con ritorno morbido alla notte negli ultimi 10s
+                const k = cycle > 120 - trans ? smoothstep01((cycle - (120 - trans)) / trans) : 0;
+                skyCol = sunsetSky.clone().lerp(nightSky, k);
+                fogCol = sunsetFog.clone().lerp(nightFog, k);
+                dayFactor = (1 - k) * 0.55;
+                nightVis = 0.25 + k * 0.75;
+            }
+
+            scene.background.copy(skyCol);
+            scene.fog.color.copy(fogCol);
+
+            if (hemiLight) {
+                hemiLight.intensity = 0.65 + dayFactor * 0.55;
+                hemiLight.color.setHex(dayFactor > 0.7 ? 0xe0f2fe : (cycle >= 70 && cycle < 115 ? 0xfed7aa : 0xbde0ff));
+            }
+            if (moonLight) {
+                moonLight.intensity = 0.5 + dayFactor * 0.75;
+                moonLight.color.setHex(dayFactor > 0.7 ? 0xfffbeb : (cycle >= 70 && cycle < 115 ? 0xfb923c : 0xe0f2fe));
+            }
+            if (starsMesh) starsMesh.material.opacity = nightVis * 0.88;
+            if (auroraMesh) auroraMesh.material.opacity = nightVis * 0.65;
+            if (moonMesh) moonMesh.visible = nightVis > 0.2;
+        }
+
+        function buildSledPOV() {
+            sledGroup = new THREE.Group();
+            const woodYellow = new THREE.MeshStandardMaterial({ color: 0xe6a832, roughness: 0.55, flatShading: true });
+            const woodSide = new THREE.MeshStandardMaterial({ color: 0xc2821c, roughness: 0.68, flatShading: true });
+            const runnerDark = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.78, flatShading: true });
+            const barDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.45 });
+
+            // Stile Snow Road 3D: due pattini larghi giallo-ocra in primo piano con bordi scuri
+            [-0.46, 0.46].forEach(x => {
+                // Superficie superiore del pattino
+                const deck = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.08, 2.35), woodYellow);
+                deck.position.set(x, -0.58, -1.25);
+                sledGroup.add(deck);
+
+                // Fianco interno/esterno in legno più scuro per profondità
+                const wall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 2.32), woodSide);
+                wall.position.set(x, -0.68, -1.25);
+                sledGroup.add(wall);
+
+                // Base inferiore scura
+                const sole = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.05, 2.34), runnerDark);
+                sole.position.set(x, -0.77, -1.25);
+                sledGroup.add(sole);
+
+                // Punta anteriore sollevata e arrotondata
+                const nose = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.09, 0.45), woodYellow);
+                nose.position.set(x, -0.49, -2.52);
+                nose.rotation.x = 0.42;
+                sledGroup.add(nose);
+
+                const noseTip = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.24), barDark);
+                noseTip.position.set(x, -0.37, -2.72);
+                noseTip.rotation.x = 0.85;
+                sledGroup.add(noseTip);
+            });
+
+            // Barra trasversale anteriore pulita
+            const frontBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.09, 0.11), barDark);
+            frontBar.position.set(0, -0.54, -2.28);
+            sledGroup.add(frontBar);
+
+            // Traverse leggere di collegamento sotto la visuale
+            [-0.85, -1.75].forEach(z => {
+                const strut = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.06, 0.12), runnerDark);
+                strut.position.set(0, -0.66, z);
+                sledGroup.add(strut);
+            });
+
+            camera.add(sledGroup);
+        }
+
+        function buildSnowfall() {
+            const count = 1100;
+            const geo = new THREE.BufferGeometry();
+            snowPositions = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+                snowPositions[i * 3] = (Math.random() - 0.5) * 62;
+                snowPositions[i * 3 + 1] = Math.random() * 28;
+                snowPositions[i * 3 + 2] = -Math.random() * 75;
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(snowPositions, 3));
+            snowParticles = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.85 }));
+            scene.add(snowParticles);
+        }
+
+        // --- Creators for obstacles & decorations ---
+        function createChristmasTree(withLights = true) {
+            const g = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.24, 0.36, 1.5, 6),
+                new THREE.MeshStandardMaterial({ color: 0x4b2e19, flatShading: true })
+            );
+            trunk.position.y = 0.75;
+            g.add(trunk);
+
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x14532d, flatShading: true });
+            const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, flatShading: true });
+            [
+                { y: 2.2, r: 1.9, h: 2.6 },
+                { y: 3.7, r: 1.4, h: 2.2 },
+                { y: 5.0, r: 0.92, h: 1.8 }
+            ].forEach((tier, idx) => {
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 7), foliageMat);
+                cone.position.y = tier.y;
+                g.add(cone);
+                if (idx === 2) {
+                    const cap = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.8, 7), snowCapMat);
+                    cap.position.y = tier.y + 0.58;
+                    g.add(cap);
+                }
+            });
+
+            if (withLights) {
+                const lightColors = [0xff3b3b, 0xfbbf24, 0x38bdf8, 0x34d399];
+                for (let i = 0; i < 8; i++) {
+                    const a = (i / 8) * Math.PI * 2;
+                    const row = i % 2;
+                    const r = row === 0 ? 1.38 : 0.95;
+                    const y = row === 0 ? 2.15 : 3.65;
+                    const bulb = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.14, 6, 6),
+                        new THREE.MeshBasicMaterial({ color: lightColors[i % lightColors.length] })
+                    );
+                    bulb.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+                    g.add(bulb);
+                }
+                // Gold star topper
+                const star = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.32, 0),
+                    new THREE.MeshBasicMaterial({ color: 0xfde047 })
+                );
+                star.position.y = 6.15;
+                g.add(star);
+            }
+            return g;
+        }
+
+        function createSnowman() {
+            const g = new THREE.Group();
+            const white = new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true });
+            const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), white); b1.position.y = 0.8;
+            const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 8), white); b2.position.y = 1.95;
+            const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 8), white); b3.position.y = 2.8;
+            g.add(b1, b2, b3);
+            // Red scarf
+            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 6, 12), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+            scarf.position.y = 2.42; scarf.rotation.x = Math.PI / 2;
+            g.add(scarf);
+            // Carrot nose
+            const nose = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.42, 5), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
+            nose.position.set(0, 2.8, 0.45); nose.rotation.x = Math.PI / 2;
+            g.add(nose);
+            // Top hat
+            const hatMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+            const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.08, 8), hatMat); brim.position.y = 3.16;
+            const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.52, 8), hatMat); crown.position.y = 3.44;
+            g.add(brim, crown);
+            return g;
+        }
+
+        function createBoulder() {
+            const rock = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(1.15, 0),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9, flatShading: true })
+            );
+            rock.scale.set(1.25, 0.9, 1.05);
+            rock.position.y = 0.72;
+            rock.rotation.set(Math.random(), Math.random(), 0);
+            return rock;
+        }
+
+        function createLogOrFence(isFence) {
+            const g = new THREE.Group();
+            if (isFence) {
+                const postMat = new THREE.MeshStandardMaterial({ color: 0x5c3419, flatShading: true });
+                [-1.35, 1.35].forEach(px => {
+                    const post = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.35, 0.24), postMat);
+                    post.position.set(px, 0.67, 0);
+                    g.add(post);
+                });
+                const bar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.28, 0.16), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
+                bar.position.y = 0.9;
+                const bar2 = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.2, 0.16), postMat);
+                bar2.position.y = 0.45;
+                g.add(bar, bar2);
+            } else {
+                const log = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.38, 0.42, 3.6, 6),
+                    new THREE.MeshStandardMaterial({ color: 0x4e2e18, flatShading: true })
+                );
+                log.rotation.z = Math.PI / 2;
+                log.position.y = 0.38;
+                g.add(log);
+            }
+            return g;
+        }
+
+        function createLantern() {
+            const g = new THREE.Group();
+            const post = new THREE.Mesh(new THREE.BoxGeometry(0.2, 3.4, 0.2), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+            post.position.y = 1.7;
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.14), new THREE.MeshStandardMaterial({ color: 0x1e293b }));
+            arm.position.set(0.3, 3.2, 0);
+            const lamp = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            lamp.position.set(0.55, 2.9, 0);
+            g.add(post, arm, lamp);
+            return g;
+        }
+
+        function createCandyCane() {
+            const g = new THREE.Group();
+            const pole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.14, 0.14, 2.6, 6),
+                new THREE.MeshStandardMaterial({ color: 0xef4444 })
+            );
+            pole.position.y = 1.3;
+            const stripe = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.15, 0.15, 0.45, 6),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            stripe.position.y = 1.8;
+            const stripe2 = stripe.clone(); stripe2.position.y = 0.85;
+            g.add(pole, stripe, stripe2);
+            return g;
+        }
+
+        function createGiftBox() {
+            const g = new THREE.Group();
+            const colors = [0xef4444, 0x22c55e, 0x3b82f6, 0xa855f7];
+            const boxCol = colors[Math.floor(Math.random() * colors.length)];
+            const box = new THREE.Mesh(
+                new THREE.BoxGeometry(1.0, 0.9, 1.0),
+                new THREE.MeshStandardMaterial({ color: boxCol, emissive: boxCol, emissiveIntensity: 0.25 })
+            );
+            const r1 = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.94, 0.18), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.94, 1.05), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+            g.add(box, r1, r2);
+            return g;
+        }
+
+        function createChristmasHouse() {
+            const g = new THREE.Group();
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0x7c4a2b, roughness: 0.85, flatShading: true });
+            const roofMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.9, flatShading: true });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.7 });
+            const winMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+
+            // Corpo baita in legno
+            const base = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.3, 3.2), wallMat);
+            base.position.y = 1.15;
+            g.add(base);
+
+            // Tetto spiovente innevato
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.8, 4), roofMat);
+            roof.position.y = 3.15;
+            roof.rotation.y = Math.PI / 4;
+            g.add(roof);
+
+            // Camino
+            const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.1, 0.5), trimMat);
+            chimney.position.set(0.95, 3.3, -0.6);
+            g.add(chimney);
+
+            // Porta e finestre calde illuminate
+            const door = new THREE.Mesh(new THREE.BoxGeometry(0.75, 1.25, 0.12), trimMat);
+            door.position.set(0, 0.62, 1.6);
+            g.add(door);
+
+            [-0.95, 0.95].forEach(wx => {
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.12), winMat);
+                win.position.set(wx, 1.35, 1.6);
+                g.add(win);
+            });
+
+            // Ghirlanda luminosa sotto il tetto
+            const garland = new THREE.Mesh(new THREE.BoxGeometry(3.55, 0.16, 3.35), trimMat);
+            garland.position.y = 2.25;
+            g.add(garland);
+            return g;
+        }
+
+        // Dislivelli dolci lungo la pista
+        function getSlopeElevation(worldZ) {
+            return Math.sin(worldZ * 0.016) * 1.45 + Math.cos(worldZ * 0.0075) * 0.9;
+        }
+
+        // Ciclo Giorno -> Tramonto -> Notte
+        function updateDayNightCycle(dist) {
+            // Un ciclo completo ogni ~1800 metri
+            const t = (dist * 0.0035) % (Math.PI * 2);
+            const dayFactor = (Math.sin(t) + 1) * 0.5; // 0 = notte, 1 = giorno
+            const sunsetFactor = Math.max(0, 1 - Math.abs(dayFactor - 0.5) * 3.8);
+
+            const nightSky = new THREE.Color(0x09162e);
+            const daySky = new THREE.Color(0x8ecae6);
+            const sunsetSky = new THREE.Color(0xf97316);
+
+            const skyCol = nightSky.clone().lerp(daySky, dayFactor).lerp(sunsetSky, sunsetFactor * 0.65);
+            scene.background.copy(skyCol);
+            scene.fog.color.copy(skyCol).lerp(new THREE.Color(0xdbeafe), dayFactor * 0.25);
+
+            if (hemiLight) {
+                hemiLight.intensity = 0.68 + dayFactor * 0.55;
+                hemiLight.color.setHex(dayFactor > 0.6 ? 0xe0f2fe : (sunsetFactor > 0.35 ? 0xfed7aa : 0xbde0ff));
+            }
+            if (moonLight) {
+                moonLight.intensity = 0.55 + dayFactor * 0.7;
+                moonLight.color.setHex(dayFactor > 0.6 ? 0xfffbeb : (sunsetFactor > 0.35 ? 0xfb923c : 0xe0f2fe));
+            }
+            const nightVis = Math.max(0, 1 - dayFactor * 1.6);
+            if (starsMesh) starsMesh.material.opacity = nightVis * 0.88;
+            if (auroraMesh) auroraMesh.material.opacity = nightVis * 0.65;
+            if (moonMesh) moonMesh.visible = dayFactor < 0.7;
+        }
+
+        function spawnSideDecor(zPos) {
+            [-1, 1].forEach(side => {
+                const roll = Math.random();
+                let obj;
+                if (roll < 0.16) {
+                    obj = createLantern();
+                    obj.rotation.y = side === -1 ? 0 : Math.PI;
+                } else if (roll < 0.3) {
+                    obj = createCandyCane();
+                } else {
+                    obj = createChristmasTree(Math.random() > 0.35);
+                    obj.scale.setScalar(0.9 + Math.random() * 0.75);
+                }
+                const x = side * (SLOPE_HALF_WIDTH + 1.8 + Math.random() * 8.5);
+                obj.position.set(x, getSlopeElevation(worldTravelZ - zPos) + (Math.abs(x) > SLOPE_HALF_WIDTH + 2 ? 0.5 : 0), zPos + (Math.random() - 0.5) * 6);
+                scene.add(obj);
+                sideDecor.push(obj);
+            });
+        }
+
+        function spawnObstacleRow(zPos) {
+            // Villaggio natalizio occasionale da evitare
+            if (distance > 120 && Math.random() < 0.14) {
+                const houseLanes = [-9.5, -2.5, 4.5, 10.5];
+                const openIdx = Math.floor(Math.random() * houseLanes.length);
+                houseLanes.forEach((hx, idx) => {
+                    if (idx === openIdx) return;
+                    const house = createChristmasHouse();
+                    const zOff = (Math.random() - 0.5) * 8;
+                    house.position.set(hx + (Math.random() - 0.5) * 1.2, getSlopeElevation(worldTravelZ - (zPos + zOff)), zPos + zOff);
+                    house.rotation.y = (Math.random() - 0.5) * 0.45;
+                    scene.add(house);
+                    obstacles.push({ mesh: house, x: house.position.x, z: house.position.z, radius: 1.95, height: 4.0, canJumpOver: false });
+                });
+                // Regalo lungo il passaggio del villaggio
+                const gift = createGiftBox();
+                const gx = houseLanes[openIdx];
+                gift.position.set(gx, getSlopeElevation(worldTravelZ - zPos) + 0.85, zPos);
+                scene.add(gift);
+                gifts.push({ mesh: gift, baseZ: zPos, age: Math.random() * 6 });
+                return;
+            }
+
+            // Alta densità su 9 corsie con formazioni non solo in linea (diagonale, a V, sparsa)
+            const difficulty = Math.min(1, distance / 1000);
+            const minInRow = difficulty > 0.45 ? 6 : 4;
+            const maxInRow = difficulty > 0.55 ? 8 : 7;
+            const count = minInRow + Math.floor(Math.random() * (maxInRow - minInRow + 1));
+
+            const lanes = [-12.5, -9.4, -6.25, -3.1, 0, 3.1, 6.25, 9.4, 12.5];
+            const patternRoll = Math.random(); // 0=diagonale, 1=a V, 2=casuale
+            for (let i = lanes.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
+            }
+
+            const guaranteedOpen = difficulty > 0.5 ? 1 : 2;
+            const safeCount = Math.min(count, lanes.length - guaranteedOpen);
+
+            for (let i = 0; i < safeCount; i++) {
+                const lx = lanes[i] + (Math.random() - 0.5) * 0.7;
+                let zAngled = 0;
+                if (patternRoll < 0.35) {
+                    // Linea diagonale
+                    zAngled = lx * 0.55;
+                } else if (patternRoll < 0.7) {
+                    // Formazione a V
+                    zAngled = Math.abs(lx) * 0.5;
+                } else {
+                    // Sparsi con varie angolazioni
+                    zAngled = (Math.random() - 0.5) * 10;
+                }
+
+                const roll = Math.random();
+                let mesh, radius, height, canJumpOver;
+
+                if (roll < 0.36) {
+                    mesh = createChristmasTree(true);
+                    radius = 1.05; height = 5.5; canJumpOver = false;
+                } else if (roll < 0.54) {
+                    mesh = createSnowman();
+                    radius = 0.85; height = 3.2; canJumpOver = false;
+                } else if (roll < 0.72) {
+                    mesh = createBoulder();
+                    radius = 1.05; height = 1.35; canJumpOver = true;
+                } else if (roll < 0.86) {
+                    mesh = createLogOrFence(false);
+                    radius = 1.45; height = 0.82; canJumpOver = true;
+                } else {
+                    mesh = createLogOrFence(true);
+                    radius = 1.35; height = 1.2; canJumpOver = true;
+                }
+
+                const finalZ = zPos + zAngled;
+                mesh.position.set(lx, getSlopeElevation(worldTravelZ - finalZ), finalZ);
+                mesh.rotation.y = (Math.random() - 0.5) * 0.5;
+                scene.add(mesh);
+                obstacles.push({ mesh, x: mesh.position.x, z: mesh.position.z, radius, height, canJumpOver });
+            }
+
+            // Regali più frequenti nelle corsie libere più strette (rischio-ricompensa)
+            if (Math.random() < 0.6) {
+                const gx = lanes[lanes.length - 1] + (Math.random() - 0.5) * 0.6;
+                const gift = createGiftBox();
+                gift.position.set(gx, getSlopeElevation(worldTravelZ - zPos) + 0.85, zPos);
+                scene.add(gift);
+                gifts.push({ mesh: gift, baseZ: zPos, age: Math.random() * 6 });
+            }
+        }
+
+        function showBanner(text, colorClass = 'text-amber-300') {
+            bannerPopup.textContent = text;
+            bannerPopup.className = `self-center font-xmas text-3xl sm:text-5xl font-bold drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)] tracking-wide ${colorClass}`;
+            bannerPopup.classList.remove('hidden');
+            clearTimeout(bannerTimeout);
+            bannerTimeout = setTimeout(() => bannerPopup.classList.add('hidden'), 1500);
+        }
+
+        function spawnCrashSnowBurst(pos) {
+            const geo = new THREE.BoxGeometry(0.28, 0.28, 0.28);
+            const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            for (let i = 0; i < 36; i++) {
+                const m = new THREE.Mesh(geo, mat);
+                m.position.copy(pos);
+                const vel = new THREE.Vector3(
+                    (Math.random() - 0.5) * 20,
+                    Math.random() * 14 + 4,
+                    (Math.random() - 0.5) * 18
+                );
+                scene.add(m);
+                crashParticles.push({ mesh: m, vel, life: 0.9 + Math.random() * 0.7 });
+            }
+        }
+
+        // ============================================================
+        // START, CRASH (CATAPULTA) & RESTART
+        // ============================================================
+        function startGame() {
+            sfx.init();
+            sfx.startAmbience();
+
+            obstacles.forEach(o => scene.remove(o.mesh)); obstacles = [];
+            gifts.forEach(g => scene.remove(g.mesh)); gifts = [];
+            crashParticles.forEach(p => scene.remove(p.mesh)); crashParticles = [];
+
+            speed = BASE_SPEED;
+            distance = 0;
+            worldTravelZ = 0;
+            runTime = 0;
+            giftCount = 0;
+            isNewRecord = false;
+            recordCelebrated = false;
+            boostTimer = 0;
+            shakeAmount = 0;
+            landingBounce = 0;
+            nextSpawnZ = -40;
+
+            player.x = 0; player.vx = 0; player.y = 0; player.vy = 0; player.onGround = true; player.jumpTime = 0; player.tilt = 0;
+            eject.active = false;
+            sledGroup.visible = true;
+            camera.fov = 72;
+            camera.updateProjectionMatrix();
+
+            document.getElementById('hud-dist').textContent = '0';
+            document.getElementById('hud-speed').textContent = Math.round(BASE_SPEED * 2.2);
+            document.getElementById('hud-gifts').textContent = '0';
+            document.getElementById('hud-best').textContent = bestDistance;
+
+            startScreen.classList.add('hidden');
+            gameOverScreen.classList.add('hidden');
+            hud.classList.remove('hidden');
+            gameState = 'playing';
+        }
+
+        function triggerCrash() {
+            if (gameState !== 'playing') return;
+            gameState = 'crashing';
+            sfx.playCrash();
+
+            // Flash & burst
+            crashFlash.style.opacity = '0.9';
+            setTimeout(() => crashFlash.style.opacity = '0', 220);
+            spawnCrashSnowBurst(camera.position.clone().add(new THREE.Vector3(0, -0.4, -1.5)));
+
+            // Save record
+            const finalDist = Math.floor(distance);
+            if (finalDist > bestDistance) {
+                bestDistance = finalDist;
+                isNewRecord = true;
+                try { localStorage.setItem(STORAGE_KEY, String(bestDistance)); } catch (e) {}
+            }
+
+            // Detach sled & catapult rider forward through the air
+            sledGroup.visible = false;
+            eject.active = true;
+            eject.timer = 0;
+            eject.pos.copy(camera.position);
+            eject.vel.set((Math.random() - 0.5) * 8 + player.vx * 0.4, 13.5, -Math.max(18, speed * 0.45));
+            eject.rot.copy(camera.rotation);
+            eject.spinVel.set(-4.2, (Math.random() - 0.5) * 5.0, (Math.random() > 0.5 ? 1 : -1) * 4.8);
+            speedLines.style.opacity = '0';
+        }
+
+        function showGameOverUI() {
+            gameState = 'gameover';
+            hud.classList.add('hidden');
+            const finalDist = Math.floor(distance);
+            document.getElementById('go-dist').textContent = finalDist;
+            document.getElementById('go-best').textContent = bestDistance;
+            document.getElementById('go-gifts').textContent = giftCount;
+            document.getElementById('go-badge').classList.toggle('hidden', !isNewRecord);
+            document.getElementById('start-best').textContent = bestDistance;
+            gameOverScreen.classList.remove('hidden');
+        }
+
+        // ============================================================
+        // EVENTI INPUT
+        // ============================================================
+        function setupEvents() {
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            document.getElementById('btn-start').addEventListener('click', startGame);
+            gameOverScreen.addEventListener('click', () => {
+                if (gameState === 'gameover') startGame();
+            });
+            btnMute.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const muted = sfx.toggleMute();
+                btnMute.textContent = muted ? '🔇' : '🔊';
+            });
+
+            window.addEventListener('keydown', (e) => {
+                if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = true;
+                if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = true;
+                if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') {
+                    keys.jump = true;
+                    if (gameState === 'gameover') {
+                        startGame();
+                    } else if (gameState === 'playing' && player.onGround) {
+                        player.jumpTime = 0;
+                        player.onGround = false;
+                        sfx.playJump();
+                    }
+                }
+                if (e.code === 'Enter' && (gameState === 'gameover' || gameState === 'menu')) {
+                    startGame();
+                }
+            });
+            window.addEventListener('keyup', (e) => {
+                if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.left = false;
+                if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.right = false;
+                if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp') keys.jump = false;
+            });
+
+            // Mobile touch controls
+            const bindTouch = (id, key) => {
+                const el = document.getElementById(id);
+                el.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    keys[key] = true;
+                    if (key === 'jump' && gameState === 'playing' && player.onGround) {
+                        player.jumpTime = 0;
+                        player.onGround = false;
+                        sfx.playJump();
+                    }
+                });
+                el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+            };
+            bindTouch('touch-left', 'left');
+            bindTouch('touch-right', 'right');
+            bindTouch('touch-jump', 'jump');
+        }
+
+        // ============================================================
+        // LOOP PRINCIPALE
+        // ============================================================
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const time = clock.elapsedTime;
+
+            // Update falling snow
+            if (snowParticles) {
+                const spd = gameState === 'playing' ? speed * 1.15 : 8;
+                for (let i = 0; i < snowPositions.length; i += 3) {
+                    snowPositions[i + 1] -= dt * 4.5;
+                    snowPositions[i + 2] += dt * spd;
+                    if (snowPositions[i + 1] < 0) snowPositions[i + 1] = 28;
+                    if (snowPositions[i + 2] > 10) snowPositions[i + 2] = -65;
+                }
+                snowParticles.geometry.attributes.position.needsUpdate = true;
+            }
+
+            if (gameState === 'menu') {
+                // Scenic swaying preview down the Christmas mountain
+                camera.position.set(Math.sin(time * 0.35) * 3.0, 2.15, 3);
+                camera.rotation.set(-0.055, Math.sin(time * 0.22) * 0.06, 0);
+                sledGroup.position.y = 0;
+                sfx.updateWind(0, false);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (gameState === 'crashing') {
+                eject.timer += dt;
+                eject.vel.y -= GRAVITY * 0.9 * dt;
+                eject.pos.addScaledVector(eject.vel, dt);
+                eject.rot.x += eject.spinVel.x * dt;
+                eject.rot.y += eject.spinVel.y * dt;
+                eject.rot.z += eject.spinVel.z * dt;
+
+                if (eject.pos.y <= 0.48) {
+                    eject.pos.y = 0.48;
+                    eject.vel.multiplyScalar(0.35);
+                    eject.spinVel.multiplyScalar(0.25);
+                    eject.vel.y = Math.abs(eject.vel.y) * 0.25;
+                }
+                camera.position.copy(eject.pos);
+                camera.rotation.copy(eject.rot);
+                sfx.updateWind(0, false);
+
+                if (eject.timer >= 1.45) {
+                    showGameOverUI();
+                }
+                renderer.render(scene, camera);
+                return;
+            }
+
+            if (gameState === 'gameover') {
+                sfx.updateWind(0, false);
+                renderer.render(scene, camera);
+                return;
+            }
+
+            // === PLAYING STATE ===
+            // Velocità progressiva fluida con tetto massimo fisso a 200 km/h
+            speed = Math.min(MAX_SPEED, speed + dt * 1.05);
+            if (boostTimer > 0) boostTimer -= dt;
+            const effectiveSpeed = Math.min(MAX_SPEED, speed + (boostTimer > 0 ? 5 : 0));
+            const moveZ = effectiveSpeed * dt;
+            distance += moveZ * 0.85;
+            worldTravelZ += moveZ;
+            runTime += dt;
+
+            updateDayNightCycle(runTime);
+
+            if (!recordCelebrated && bestDistance > 0 && distance > bestDistance) {
+                recordCelebrated = true;
+                sfx.playNewRecord();
+                showBanner('NUOVO RECORD!', 'text-amber-300');
+            }
+
+            sfx.updateWind(effectiveSpeed, true);
+
+            // Sterzata fluida ed elegante con smoothing esponenziale indipendente dal framerate
+            const steer = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+            const speedRatio = Math.min(1, (effectiveSpeed - BASE_SPEED) / (MAX_SPEED - BASE_SPEED));
+            const targetVx = steer * (15.5 + speedRatio * 4.5);
+            const steerLerp = 1 - Math.exp(-9.5 * dt);
+            player.vx += (targetVx - player.vx) * steerLerp;
+            player.x += player.vx * dt;
+            if (player.x < PLAYER_MIN_X) { player.x = PLAYER_MIN_X; player.vx *= 0.2; }
+            if (player.x > PLAYER_MAX_X) { player.x = PLAYER_MAX_X; player.vx *= 0.2; }
+
+            // Salto armonico, delicato e rapido (niente rimbalzi all'atterraggio)
+            if (!player.onGround) {
+                player.jumpTime += dt;
+                const p = Math.min(1, player.jumpTime / JUMP_DURATION);
+                player.y = Math.sin(p * Math.PI) * 2.35;
+                if (p >= 1) {
+                    player.y = 0;
+                    player.onGround = true;
+                    player.jumpTime = 0;
+                }
+            } else {
+                player.y = 0;
+            }
+            landingBounce = 0;
+            shakeAmount = 0;
+
+            // Camera POV pulita: slitta ferma verticalmente (zero bobbing/vibrazioni)
+            const targetTilt = -(player.vx / 20) * 0.085;
+            const tiltLerp = 1 - Math.exp(-8.5 * dt);
+            player.tilt += (targetTilt - player.tilt) * tiltLerp;
+
+            const groundY = getSlopeElevation(worldTravelZ);
+            camera.position.set(
+                player.x,
+                1.65 + groundY + player.y,
+                0
+            );
+            camera.rotation.set(-0.072 - speedRatio * 0.025, -player.vx * 0.005, player.tilt);
+            camera.fov = 72 + speedRatio * 14;
+            camera.updateProjectionMatrix();
+
+            sledGroup.rotation.z = player.tilt * 0.55;
+            sledGroup.position.y = 0;
+            speedLines.style.opacity = String(Math.max(0, (speedRatio - 0.35) * 0.65));
+
+            // Scroll slope tiles (deformazione continua lungo i dislivelli: zero fessure!)
+            for (const tile of groundTiles) {
+                tile.position.z += moveZ;
+                if (tile.position.z > 40) tile.position.z -= 320;
+                tile.position.y = 0;
+
+                const updatePlaneVerts = (mesh, yOffset = 0) => {
+                    const pos = mesh.geometry.attributes.position;
+                    for (let i = 0; i < pos.count; i++) {
+                        const localZ = pos.getZ(i);
+                        const worldZ = worldTravelZ - (tile.position.z + localZ);
+                        pos.setY(i, getSlopeElevation(worldZ) + yOffset);
+                    }
+                    pos.needsUpdate = true;
+                };
+
+                if (tile.userData.floor) {
+                    updatePlaneVerts(tile.userData.floor, 0);
+                    tile.userData.sideFields.forEach(sf => updatePlaneVerts(sf, -0.32));
+                }
+            }
+
+            // Scroll side decorations
+            for (let i = sideDecor.length - 1; i >= 0; i--) {
+                const d = sideDecor[i];
+                d.position.z += moveZ;
+                d.position.y = getSlopeElevation(worldTravelZ - d.position.z) + (Math.abs(d.position.x) > SLOPE_HALF_WIDTH + 2 ? 0.5 : 0);
+                if (d.position.z > 16) {
+                    scene.remove(d);
+                    sideDecor.splice(i, 1);
+                }
+            }
+            if (sideDecor.length < 72) {
+                spawnSideDecor(-260);
+            }
+
+            // Spawn obstacle rows molto più ravvicinati (da 14 fino a 8.5 unità)
+            nextSpawnZ += moveZ;
+            const spacing = Math.max(8.5, 14 - speedRatio * 5.5);
+            if (nextSpawnZ >= -225) {
+                spawnObstacleRow(-255);
+                nextSpawnZ = -255 - spacing + (Math.random() * 1.8);
+            }
+
+            // Update obstacles & collision
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                const o = obstacles[i];
+                o.z += moveZ;
+                o.mesh.position.z = o.z;
+                o.mesh.position.y = getSlopeElevation(worldTravelZ - o.z);
+                if (o.z > -2.1 && o.z < 0.8) {
+                    const dx = Math.abs(player.x - o.x);
+                    if (dx < o.radius + 0.55) {
+                        const clearedByJump = o.canJumpOver && (player.y > o.height - 0.15);
+                        if (!clearedByJump) {
+                            triggerCrash();
+                            break;
+                        }
+                    }
+                }
+                if (o.z > 14) {
+                    scene.remove(o.mesh);
+                    obstacles.splice(i, 1);
+                }
+            }
+
+            // Update gift boxes & collection
+            for (let i = gifts.length - 1; i >= 0; i--) {
+                const g = gifts[i];
+                g.age += dt;
+                g.mesh.position.z += moveZ;
+                g.mesh.rotation.y += dt * 2.4;
+                g.mesh.position.y = getSlopeElevation(worldTravelZ - g.mesh.position.z) + 0.85 + Math.sin(g.age * 4) * 0.18;
+
+                if (g.mesh.position.z > -2.2 && g.mesh.position.z < 1.0) {
+                    if (Math.abs(player.x - g.mesh.position.x) < 1.8 && player.y < 2.2) {
+                        giftCount++;
+                        distance += 25;
+                        boostTimer = 0.85;
+                        sfx.playGift();
+                        showBanner('+25m REGALO!', 'text-rose-300');
+                        scene.remove(g.mesh);
+                        gifts.splice(i, 1);
+                        continue;
+                    }
+                }
+                if (g.mesh.position.z > 12) {
+                    scene.remove(g.mesh);
+                    gifts.splice(i, 1);
+                }
+            }
+
+            // HUD update
+            document.getElementById('hud-dist').textContent = Math.floor(distance);
+            document.getElementById('hud-speed').textContent = Math.round(effectiveSpeed * 2.2);
+            document.getElementById('hud-gifts').textContent = giftCount;
+            document.getElementById('hud-best').textContent = Math.max(bestDistance, Math.floor(distance));
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = init;
+    </script>
+</body>
+</html>
