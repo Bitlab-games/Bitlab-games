@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InkMaster Games — Game Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            margin: 0;
+            padding: 0;
+            min-height: 100%;
+            background-color: #070b14;
+            color: #f8fafc;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+        }
+        .font-display {
+            font-family: 'Cinzel', serif;
+        }
+        .hero-glow {
+            background:
+                radial-gradient(circle at 18% 15%, rgba(56, 189, 248, 0.16), transparent 42%),
+                radial-gradient(circle at 82% 20%, rgba(251, 191, 36, 0.14), transparent 45%),
+                radial-gradient(circle at 50% 85%, rgba(239, 68, 68, 0.10), transparent 50%);
+        }
+        .game-card {
+            background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(9, 14, 26, 0.96) 100%);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .game-card:hover {
+            transform: translateY(-4px);
+            border-color: rgba(251, 191, 36, 0.55);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+        }
+    </style>
+</head>
+<body class="hero-glow">
+    <!-- Top navigation bar -->
+    <header class="sticky top-0 z-30 border-b border-slate-800/80 bg-slate-950/80 backdrop-blur-md">
+        <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
+            <a href="#top" class="flex items-center gap-3">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 text-lg font-extrabold text-slate-950 shadow-lg">
+                    IM
+                </div>
+                <div>
+                    <div class="font-display text-lg font-extrabold tracking-wider text-white sm:text-xl">
+                        InkMaster <span class="text-amber-300">Games</span>
+                    </div>
+                    <div class="text-[11px] font-medium text-slate-400">3D Arcade • AI-assisted • Just for fun</div>
+                </div>
+            </a>
+
+            <nav class="flex items-center gap-2 sm:gap-3">
+                <a href="#games" class="rounded-xl px-3 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-800/80 sm:text-sm">
+                    Games
+                </a>
+                <button id="btn-open-config" class="rounded-xl border border-amber-300/40 bg-amber-400/10 px-3.5 py-2 text-xs font-bold text-amber-200 transition hover:bg-amber-400/20 cursor-pointer sm:text-sm">
+                    Connect Links
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero section -->
+    <section id="top" class="mx-auto max-w-6xl px-4 pt-10 pb-8 sm:px-6 sm:pt-14">
+        <div class="rounded-3xl border border-slate-800/90 bg-slate-900/55 p-6 sm:p-10">
+            <div class="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3.5 py-1 text-xs font-semibold text-sky-200">
+                <span>AI</span> AI-assisted experiments built for fun &amp; community testing
+            </div>
+            <h1 class="font-display mt-4 text-3xl font-extrabold tracking-wide text-white sm:text-5xl">
+                <span class="text-amber-300">InkMaster Games</span> in one place
+            </h1>
+            <p class="mt-3 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+                Small browser prototypes created with AI just for fun. Expect rough edges, bugs, and chaotic physics — jump in and test them.
+            </p>
+
+            <!-- Filters and search -->
+            <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div id="category-filters" class="flex flex-wrap gap-2">
+                    <button data-cat="all" class="cat-btn rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 cursor-pointer">All</button>
+                    <button data-cat="Arcade" class="cat-btn rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-amber-300/50 cursor-pointer">Arcade</button>
+                    <button data-cat="Action RPG" class="cat-btn rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-amber-300/50 cursor-pointer">Action RPG</button>
+                    <button data-cat="Survival" class="cat-btn rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-amber-300/50 cursor-pointer">Survival</button>
+                </div>
+                <input
+                    id="search-input"
+                    type="search"
+                    placeholder="Search a game..."
+                    class="w-full rounded-xl border border-slate-700 bg-slate-950/80 px-4 py-2 text-sm text-white placeholder-slate-400 outline-none focus:border-amber-300 sm:w-64"
+                >
+            </div>
+        </div>
+    </section>
+
+    <!-- Games catalog -->
+    <main id="games" class="mx-auto max-w-6xl px-4 pb-16 sm:px-6">
+        <div id="games-grid" class="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"></div>
+        <div id="empty-state" class="hidden mt-8 rounded-2xl border border-slate-800 bg-slate-900/60 p-8 text-center text-sm text-slate-400">
+            No games match your search.
+        </div>
+    </main>
+
+    <!-- Player / Preview Modal -->
+    <div id="player-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-950/95 backdrop-blur-md">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-800 px-4 py-3 sm:px-6">
+            <div>
+                <div id="modal-title" class="font-display text-base font-bold text-amber-300 sm:text-lg">Game Title</div>
+                <div id="modal-controls" class="text-xs text-slate-400">Controls</div>
+            </div>
+            <div class="flex items-center gap-2">
+                <a id="modal-external" href="#" target="_blank" rel="noopener noreferrer" class="rounded-xl border border-sky-400/40 bg-sky-400/10 px-3 py-2 text-xs font-bold text-sky-200 hover:bg-sky-400/20">
+                    Open full screen ↗
+                </a>
+                <button id="btn-close-modal" class="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-800 cursor-pointer">
+                    Close ✕
+                </button>
+            </div>
+        </div>
+        <div class="relative flex-1 p-2 sm:p-4">
+            <iframe id="game-iframe" src="" class="h-full min-h-[420px] w-full rounded-2xl border border-slate-800 bg-black" allowfullscreen></iframe>
+            <div id="iframe-fallback" class="hidden mx-auto mt-12 max-w-lg rounded-2xl border border-amber-300/35 bg-slate-900/90 p-6 text-center">
+                <div class="font-display text-xl font-bold text-amber-300">Link not configured yet</div>
+                <p class="mt-2 text-sm text-slate-300">
+                    This game still points to a placeholder. Click <strong>Connect Links</strong> above to add your published <code class="text-sky-300">https://</code> URL.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Link Configuration Modal -->
+    <div id="config-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+        <div class="w-full max-w-lg rounded-3xl border border-amber-300/35 bg-slate-900 p-6 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h2 class="font-display text-xl font-bold text-amber-300">Connect your game links</h2>
+                <button id="btn-close-config" class="rounded-lg px-2.5 py-1 text-sm font-bold text-slate-400 hover:bg-slate-800 hover:text-white cursor-pointer">✕</button>
+            </div>
+            <p class="mt-1.5 text-xs text-slate-300">
+                Override URLs locally in your browser via <code class="text-amber-200">localStorage</code>.
+            </p>
+            <div id="config-fields" class="mt-4 space-y-3"></div>
+            <div id="config-feedback" class="hidden mt-3 rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-200">
+                Links saved!
+            </div>
+            <div class="mt-5 flex justify-end gap-2">
+                <button id="btn-reset-links" class="rounded-xl border border-slate-700 bg-slate-950 px-4 py-2 text-xs font-bold text-slate-300 hover:bg-slate-800 cursor-pointer">
+                    Reset
+                </button>
+                <button id="btn-save-links" class="rounded-xl bg-amber-400 px-5 py-2 text-xs font-extrabold text-slate-950 hover:bg-amber-300 cursor-pointer">
+                    Save Links
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="border-t border-slate-800/80 bg-slate-950/75 py-6 text-center text-xs text-slate-400">
+        InkMaster Games &bull; AI-assisted prototypes for fun &bull; Expect bugs &amp; rough edges
+    </footer>
+
+    <script>
+        const STORAGE_KEY = 'inkmaster_games_urls_v2';
+        const DEFAULT_GAMES = [
+            {
+                id: 'xmas-sled',
+                title: 'Christmas Descent POV',
+                category: 'Arcade',
+                badge: 'AI • Fun',
+                accent: 'from-rose-500/25 via-amber-400/15 to-sky-500/20',
+                description: 'First-person downhill sledding up to 200 km/h with elevation changes, holiday villages, Day/Sunset/Night cycle, and dense obstacles.',
+                controls: 'A/D or Arrows: steer • Space/W: jump',
+                fileHint: 'Discesa di Natale POV v2.html',
+                url: 'https://inkmaster-bitforce.github.io/Inkmaster-games/Discesa%20di%20Natale%20POV%20v2.html'
+            },
+            {
+                id: 'arena-nord',
+                title: 'Arena of the North',
+                category: 'Action RPG',
+                badge: 'AI • Fun',
+                accent: 'from-amber-500/25 via-orange-500/15 to-slate-700/25',
+                description: 'First-person combat with parrying, guard breaks, lootable weapons, elemental spells, and 6 hardcore levels.',
+                controls: 'WASD: move • LMB/RMB: attack/block • 1-6: weapons • Z/X/C + F: spells',
+                fileHint: 'Arena dei Nord - Edizione Hardcore 6 Livelli.html',
+                url: 'https://inkmaster-bitforce.github.io/Inkmaster-games/Arena%20dei%20Nord%20-%20Edizione%20Hardcore%206%20Livelli.html'
+            },
+            {
+                id: 'ash-frost',
+                title: 'Forest of Ash and Frost',
+                category: 'Survival',
+                badge: 'AI • Fun',
+                accent: 'from-sky-500/25 via-cyan-400/15 to-slate-800/30',
+                description: 'Snowy survival with a slippery frozen river, campfire landmarks, compass radar, and escalating waves.',
+                controls: 'WASD: move • Shift: sprint • E: loot • 1-5: weapons',
+                fileHint: 'Foresta di Cenere e Gelo.html',
+                url: 'https://inkmaster-bitforce.github.io/Inkmaster-games/Foresta%20di%20Cenere%20e%20Gelo.html'
+            }
+        ];
+
+        let games = loadGames();
+        let activeCategory = 'all';
+        let searchQuery = '';
+
+        function loadGames() {
+            try {
+                const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+                return DEFAULT_GAMES.map(g => ({
+                    ...g,
+                    url: (typeof saved[g.id] === 'string' && saved[g.id].trim()) ? saved[g.id].trim() : g.url
+                }));
+            } catch (e) {
+                return DEFAULT_GAMES.map(g => ({ ...g }));
+            }
+        }
+
+        function saveGamesToStorage() {
+            const map = {};
+            games.forEach(g => { map[g.id] = g.url.trim(); });
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(map)); } catch (e) {}
+        }
+
+        function isValidHttpUrl(url) {
+            return /^https?:\/\/.+/i.test((url || '').trim());
+        }
+
+        function renderGames() {
+            const grid = document.getElementById('games-grid');
+            const empty = document.getElementById('empty-state');
+            const filtered = games.filter(g => {
+                const matchCat = activeCategory === 'all' || g.category === activeCategory;
+                const q = searchQuery.trim().toLowerCase();
+                const matchSearch = !q || g.title.toLowerCase().includes(q) || g.description.toLowerCase().includes(q);
+                return matchCat && matchSearch;
+            });
+
+            grid.innerHTML = '';
+            empty.classList.toggle('hidden', filtered.length > 0);
+
+            filtered.forEach(game => {
+                const hasUrl = isValidHttpUrl(game.url);
+                const card = document.createElement('article');
+                card.className = 'game-card flex flex-col justify-between overflow-hidden rounded-2xl';
+                card.innerHTML = `
+                    <div>
+                        <div class="relative flex h-36 flex-col justify-between bg-gradient-to-br ${game.accent} p-4 border-b border-slate-800/80">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-bold text-amber-300 border border-amber-300/25">
+                                    ${game.category}
+                                </span>
+                                <span class="rounded-lg bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-sky-200 border border-sky-300/25">
+                                    ${game.badge}
+                                </span>
+                            </div>
+                            <div class="text-[11px] font-mono text-slate-300/90">
+                                ${hasUrl ? '<span class="text-emerald-300">Online</span>' : '<span class="text-amber-300">Unlinked</span>'}
+                            </div>
+                        </div>
+                        <div class="p-5">
+                            <h2 class="font-display text-xl font-bold text-white">${game.title}</h2>
+                            <p class="mt-2 text-xs leading-relaxed text-slate-300 sm:text-sm">${game.description}</p>
+                            <div class="mt-3 rounded-xl bg-slate-950/75 px-3 py-2 text-[11px] text-slate-400 border border-slate-800">
+                                ${game.controls}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 px-5 pb-5">
+                        <button data-play="${game.id}" class="flex-1 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 transition hover:brightness-110 cursor-pointer sm:text-sm">
+                            Play now
+                        </button>
+                        <button data-edit="${game.id}" class="rounded-xl border border-slate-700 bg-slate-900 px-3 py-2.5 text-xs font-semibold text-slate-200 hover:border-amber-300/50 cursor-pointer" title="Edit link">
+                            Link
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+
+            grid.querySelectorAll('[data-play]').forEach(btn => {
+                btn.addEventListener('click', () => openPlayer(btn.getAttribute('data-play')));
+            });
+            grid.querySelectorAll('[data-edit]').forEach(btn => {
+                btn.addEventListener('click', () => openConfig(btn.getAttribute('data-edit')));
+            });
+        }
+
+        function openPlayer(id) {
+            const game = games.find(g => g.id === id);
+            if (!game) return;
+            const modal = document.getElementById('player-modal');
+            const iframe = document.getElementById('game-iframe');
+            const fallback = document.getElementById('iframe-fallback');
+            const external = document.getElementById('modal-external');
+
+            document.getElementById('modal-title').textContent = game.title;
+            document.getElementById('modal-controls').textContent = game.controls;
+
+            if (isValidHttpUrl(game.url)) {
+                fallback.classList.add('hidden');
+                iframe.classList.remove('hidden');
+                iframe.src = game.url.trim();
+                external.href = game.url.trim();
+            } else {
+                iframe.src = '';
+                iframe.classList.add('hidden');
+                fallback.classList.remove('hidden');
+                external.href = '#games';
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closePlayer() {
+            const modal = document.getElementById('player-modal');
+            document.getElementById('game-iframe').src = '';
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openConfig(focusId = null) {
+            const container = document.getElementById('config-fields');
+            document.getElementById('config-feedback').classList.add('hidden');
+            container.innerHTML = '';
+
+            games.forEach(g => {
+                const row = document.createElement('div');
+                row.innerHTML = `
+                    <label class="block text-xs font-bold text-slate-200 mb-1">${g.title} <span class="font-normal text-slate-400">(${g.fileHint})</span></label>
+                    <input
+                        data-url-input="${g.id}"
+                        type="url"
+                        value="${g.url.replace(/"/g, '&quot;')}"
+                        placeholder="https://inkmaster-bitforce.github.io/Inkmaster-games/..."
+                        class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 outline-none focus:border-amber-300"
+                    >
+                `;
+                container.appendChild(row);
+            });
+
+            const modal = document.getElementById('config-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            if (focusId) {
+                const target = container.querySelector(`[data-url-input="${focusId}"]`);
+                if (target) target.focus();
+            }
+        }
+
+        function closeConfig() {
+            const modal = document.getElementById('config-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeCategory = btn.getAttribute('data-cat');
+                document.querySelectorAll('.cat-btn').forEach(b => {
+                    const isActive = b === btn;
+                    b.className = isActive
+                        ? 'cat-btn rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 cursor-pointer'
+                        : 'cat-btn rounded-xl border border-slate-700 bg-slate-900/90 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:border-amber-300/50 cursor-pointer';
+                });
+                renderGames();
+            });
+        });
+
+        document.getElementById('search-input').addEventListener('input', (e) => {
+            searchQuery = e.target.value;
+            renderGames();
+        });
+
+        document.getElementById('btn-close-modal').addEventListener('click', closePlayer);
+        document.getElementById('btn-open-config').addEventListener('click', () => openConfig());
+        document.getElementById('btn-close-config').addEventListener('click', closeConfig);
+
+        document.getElementById('btn-save-links').addEventListener('click', () => {
+            document.querySelectorAll('[data-url-input]').forEach(inp => {
+                const id = inp.getAttribute('data-url-input');
+                const g = games.find(item => item.id === id);
+                if (g) g.url = inp.value.trim();
+            });
+            saveGamesToStorage();
+            renderGames();
+            document.getElementById('config-feedback').classList.remove('hidden');
+        });
+
+        document.getElementById('btn-reset-links').addEventListener('click', () => {
+            try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+            games = DEFAULT_GAMES.map(g => ({ ...g }));
+            openConfig();
+            renderGames();
+        });
+
+        renderGames();
+    </script>
+</body>
+</html>
