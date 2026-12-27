@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Alpine Ski Rush — 3D Low-Poly POV</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #93c5fd;
+            font-family: 'Inter', sans-serif;
+            touch-action: none;
+        }
+        .font-fun { font-family: 'Fredoka', sans-serif; }
+        #game-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #game-container canvas {
+            display: block;
+            width: 100% !important;
+            height: 100% !important;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(255, 255, 255, 0.24);
+            box-shadow: 0 24px 55px rgba(0, 0, 0, 0.5);
+        }
+        .hud-chip {
+            background: rgba(15, 23, 42, 0.62);
+            backdrop-filter: blur(8px);
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+        }
+        .btn-gold {
+            background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 68%, #d97706 100%);
+            border: 2px solid #fef3c7;
+            box-shadow: 0 8px 22px rgba(245, 158, 11, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+            transition: transform 0.14s ease, filter 0.14s ease;
+        }
+        .btn-gold:hover { transform: translateY(-2px) scale(1.02); filter: brightness(1.06); }
+        .btn-gold:active { transform: translateY(1px) scale(0.98); }
+        .gear-btn {
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            background: rgba(30, 41, 59, 0.72);
+            transition: all 0.16s ease;
+        }
+        .gear-btn.active {
+            border-color: #fbbf24;
+            background: rgba(251, 191, 36, 0.22);
+            box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.35);
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden fixed inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-5">
+        <div class="flex flex-wrap justify-between items-start gap-2">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="hud-chip rounded-2xl px-4 py-2 text-white">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-sky-300">Distanza</div>
+                    <div class="font-fun text-2xl sm:text-3xl leading-none">
+                        <span id="hud-dist">0</span><span class="text-sm font-sans font-bold text-sky-200 ml-1">m</span>
+                    </div>
+                </div>
+                <div class="hud-chip rounded-2xl px-3.5 py-2 text-white">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-amber-300">Gate</div>
+                    <div class="font-fun text-xl sm:text-2xl leading-none text-amber-200" id="hud-gates">0</div>
+                </div>
+                <div class="hud-chip rounded-2xl px-3.5 py-2 text-white">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-rose-300">Saltati</div>
+                    <div class="font-fun text-xl sm:text-2xl leading-none">
+                        <span id="hud-missed" class="text-rose-300">0</span><span class="text-xs text-slate-300">/3</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <div class="hud-chip rounded-2xl px-3.5 py-2 text-right text-white">
+                    <div class="text-[10px] font-bold uppercase tracking-widest text-emerald-300">Record</div>
+                    <div class="font-fun text-xl sm:text-2xl leading-none text-emerald-200">
+                        <span id="hud-best">0</span><span class="text-xs ml-0.5">m</span>
+                    </div>
+                </div>
+                <button id="btn-mute" class="pointer-events-auto hud-chip rounded-xl p-2.5 text-lg text-white cursor-pointer hover:bg-slate-800/80 transition" title="Audio">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <div id="status-banner" class="hidden self-center font-fun text-2xl sm:text-4xl text-amber-300 drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] tracking-wide text-center"></div>
+
+        <!-- Controlli touch su mobile -->
+        <div class="flex items-center justify-between sm:justify-center gap-3 pointer-events-auto">
+            <button id="touch-left" class="sm:hidden hud-chip rounded-2xl px-6 py-4 text-xl font-bold text-white active:scale-95">◀</button>
+            <div class="hidden sm:block text-center text-xs font-bold text-white/90 drop-shadow-[0_2px_6px_rgba(0,0,0,0.75)]">
+                A / D o Frecce: Curve fluide • Spazio / W: Salta • Visuale 3D POV in soggettiva
+            </div>
+            <button id="touch-jump" class="sm:hidden hud-chip rounded-2xl px-5 py-4 text-sm font-bold text-amber-200 active:scale-95">SALTA</button>
+            <button id="touch-right" class="sm:hidden hud-chip rounded-2xl px-6 py-4 text-xl font-bold text-white active:scale-95">▶</button>
+        </div>
+    </div>
+
+    <!-- Schermata Iniziale con scelta Sci / Snowboard -->
+    <div id="start-screen" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/35">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center text-white">
+            <div class="inline-block rounded-full bg-sky-400/20 border border-sky-300/45 px-3.5 py-1 text-[11px] font-bold uppercase tracking-widest text-sky-200 mb-3">
+                3D Low-Poly POV • Super-G
+            </div>
+            <h1 class="font-fun text-4xl sm:text-5xl font-bold leading-tight drop-shadow-[0_4px_12px_rgba(0,0,0,0.5)]">
+                Alpine <span class="text-amber-300">Ski Rush</span>
+            </h1>
+            <p class="text-slate-200 text-sm mt-2.5 mb-5 leading-relaxed">
+                Discesa <strong>3D in soggettiva</strong> dalla montagna innevata! Centra i <strong>gate</strong>, evita pini, frane e altri sciatori e sfrutta le <strong>rampe</strong> per volare.
+            </p>
+
+            <!-- Scelta attrezzatura -->
+            <div class="mb-5">
+                <div class="text-[11px] font-bold uppercase tracking-widest text-slate-300 mb-2">Scegli la tua attrezzatura</div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="pick-ski" class="gear-btn active rounded-2xl p-3.5 cursor-pointer flex flex-col items-center gap-1">
+                        <span class="text-2xl">⛷️</span>
+                        <span class="font-fun text-base text-white">Sci</span>
+                        <span class="text-[10px] text-sky-200">Due punte parallele</span>
+                    </button>
+                    <button id="pick-board" class="gear-btn rounded-2xl p-3.5 cursor-pointer flex flex-col items-center gap-1">
+                        <span class="text-2xl">🏂</span>
+                        <span class="font-fun text-base text-white">Snowboard</span>
+                        <span class="text-[10px] text-amber-200">Punta della tavola</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-slate-900/65 border border-white/15 rounded-2xl px-4 py-2.5 text-xs text-sky-100 mb-4 flex justify-between">
+                <span>🎯 Max gate saltati: <strong class="text-rose-300">3</strong></span>
+                <span>🏆 Record: <strong class="text-emerald-300"><span id="start-best">0</span> m</strong></span>
+            </div>
+
+            <button id="btn-start" class="btn-gold font-fun text-2xl sm:text-3xl text-slate-950 w-full py-3 rounded-2xl cursor-pointer tracking-wide">
+                INIZIA DISCESA
+            </button>
+        </div>
+    </div>
+
+    <!-- Game Over -->
+    <div id="gameover-screen" class="hidden fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-[2px]">
+        <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center text-white">
+            <div id="go-new-record" class="hidden text-xs font-extrabold uppercase tracking-widest text-amber-300 mb-1 animate-bounce">
+                ✨ Nuovo Record Personale! ✨
+            </div>
+            <h2 id="go-title" class="font-fun text-4xl text-rose-400 drop-shadow-[0_3px_10px_rgba(0,0,0,0.6)] mb-1">
+                Caduta!
+            </h2>
+            <p id="go-reason" class="text-slate-200 text-sm mb-5">Hai colpito un ostacolo.</p>
+            <div class="grid grid-cols-3 gap-2 bg-slate-900/75 border border-white/15 rounded-2xl p-4 mb-6">
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-sky-300">Distanza</div>
+                    <div class="font-fun text-2xl text-white"><span id="go-dist">0</span>m</div>
+                </div>
+                <div class="border-x border-white/15">
+                    <div class="text-[10px] font-bold uppercase text-emerald-300">Record</div>
+                    <div class="font-fun text-2xl text-emerald-300"><span id="go-best">0</span>m</div>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold uppercase text-amber-300">Gate Presi</div>
+                    <div class="font-fun text-2xl text-amber-300" id="go-gates">0</div>
+                </div>
+            </div>
+            <button id="btn-restart" class="btn-gold font-fun text-2xl text-slate-950 w-full py-3 rounded-2xl cursor-pointer tracking-wide">
+                SCENDI ANCORA
+            </button>
+            <div class="text-[11px] text-slate-300 mt-3">Premi <strong>Spazio</strong> per ripartire subito</div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // CONFIGURAZIONE GENERALE & STATO
+        // ============================================================
+        const container = document.getElementById('game-container');
+        const STORAGE_KEY = 'alpine_ski_rush_3d_best_m_v1';
+        const MAX_MISSED_GATES = 3;
+        const TRACK_HALF_WIDTH = 13.5;
+        const CYCLE_DURATION = 72; // secondi per ciclo giorno -> tramonto -> notte -> alba
+        const BASE_SPEED = 49; // velocità iniziale più sostenuta
+        const MAX_SPEED = 94;
+
+        let bestDistance = 0;
+        try { bestDistance = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10) || 0; } catch (e) {}
+
+        let gear = 'ski'; // 'ski' | 'board'
+        let gameState = 'menu'; // 'menu' | 'playing' | 'gameover'
+        let cycleTime = 0;
+
+        let speed = BASE_SPEED; // unità/s in 3D
+        let distance = 0;
+        let gatesHit = 0;
+        let gatesMissed = 0;
+        let recordCelebrated = false;
+        let bannerTimer = null;
+
+        const player = {
+            x: 0,
+            vx: 0,
+            y: 0,       // altezza salto sopra la neve
+            vy: 0,
+            lean: 0,
+            baseEyeY: 1.85
+        };
+
+        const keys = { left: false, right: false };
+
+        // ============================================================
+        // AUDIO SINTETIZZATO (fruscio sci sulla neve + SFX)
+        // ============================================================
+        let audioCtx = null, muted = false;
+        let skiNoiseGain = null, skiFilter = null;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                if (!AC) return;
+                audioCtx = new AC();
+                const bufferSize = audioCtx.sampleRate * 2;
+                const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = noiseBuffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = noiseBuffer;
+                noise.loop = true;
+
+                skiFilter = audioCtx.createBiquadFilter();
+                skiFilter.type = 'bandpass';
+                skiFilter.frequency.value = 620;
+                skiFilter.Q.value = 0.8;
+
+                skiNoiseGain = audioCtx.createGain();
+                skiNoiseGain.gain.value = 0;
+
+                noise.connect(skiFilter);
+                skiFilter.connect(skiNoiseGain);
+                skiNoiseGain.connect(audioCtx.destination);
+                noise.start();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function updateSkiSound() {
+            if (!audioCtx || !skiNoiseGain || !skiFilter) return;
+            const now = audioCtx.currentTime;
+            if (muted || gameState !== 'playing' || player.y > 0.15) {
+                skiNoiseGain.gain.setTargetAtTime(0, now, 0.08);
+                return;
+            }
+            const carve = Math.min(1, Math.abs(player.vx) / 14);
+            skiNoiseGain.gain.setTargetAtTime(0.025 + carve * 0.045, now, 0.06);
+            skiFilter.frequency.setTargetAtTime(480 + (speed / 78) * 520 + carve * 420, now, 0.08);
+        }
+
+        function playTone(f1, f2, dur, type = 'triangle', vol = 0.08) {
+            if (muted || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(f1, now);
+            osc.frequency.exponentialRampToValueAtTime(Math.max(40, f2), now + dur);
+            g.gain.setValueAtTime(vol, now);
+            g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+            osc.connect(g); g.connect(audioCtx.destination);
+            osc.start(now); osc.stop(now + dur + 0.02);
+        }
+
+        // ============================================================
+        // SCENA THREE.JS LOW-POLY
+        // ============================================================
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0xdbeafe, 35, 165);
+
+        const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 220);
+        camera.position.set(0, player.baseEyeY, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+        renderer.shadowMap.enabled = false;
+        container.appendChild(renderer.domElement);
+
+        function resizeRenderer() {
+            const w = container.clientWidth || window.innerWidth;
+            const h = container.clientHeight || window.innerHeight;
+            camera.aspect = w / h;
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h, false);
+        }
+        window.addEventListener('resize', resizeRenderer);
+        resizeRenderer();
+
+        // Luci
+        const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x94a3b8, 0.95);
+        scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+        sunLight.position.set(25, 45, -35);
+        scene.add(sunLight);
+
+        // Pista innevata infinita (low-poly)
+        const groundGeo = new THREE.PlaneGeometry(160, 240, 16, 20);
+        groundGeo.rotateX(-Math.PI / 2);
+        const gPos = groundGeo.attributes.position;
+        for (let i = 0; i < gPos.count; i++) {
+            const x = gPos.getX(i);
+            // Alza leggermente i lati della pista come un canalone montano
+            if (Math.abs(x) > TRACK_HALF_WIDTH + 3) {
+                gPos.setY(i, (Math.abs(x) - (TRACK_HALF_WIDTH + 3)) * 0.28 + Math.random() * 0.8);
+            }
+        }
+        groundGeo.computeVertexNormals();
+        const groundMat = new THREE.MeshStandardMaterial({
+            color: 0xf8fafc,
+            roughness: 0.9,
+            flatShading: true
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.position.z = -95;
+        scene.add(ground);
+
+        // Cordoli laterali pista (bande colorate che danno il senso della velocità)
+        const railGeo = new THREE.BoxGeometry(0.45, 0.35, 220);
+        const railMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, flatShading: true });
+        const railL = new THREE.Mesh(railGeo, railMat);
+        railL.position.set(-TRACK_HALF_WIDTH, 0.15, -95);
+        const railR = new THREE.Mesh(railGeo, railMat);
+        railR.position.set(TRACK_HALF_WIDTH, 0.15, -95);
+        scene.add(railL, railR);
+
+        // Sole / Luna low-poly nel cielo
+        const sunDisc = new THREE.Mesh(
+            new THREE.IcosahedronGeometry(6.5, 0),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+        );
+        sunDisc.position.set(0, 38, -145);
+        scene.add(sunDisc);
+
+        // Montagne low-poly sullo sfondo
+        const mountains = [];
+        const mMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, flatShading: true, roughness: 0.95 });
+        const mCapMat = new THREE.MeshStandardMaterial({ color: 0xffffff, flatShading: true });
+        for (let i = 0; i < 14; i++) {
+            const side = i % 2 === 0 ? -1 : 1;
+            const grp = new THREE.Group();
+            const h = 28 + Math.random() * 34;
+            const r = 14 + Math.random() * 14;
+            const body = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), mMat);
+            body.position.y = h * 0.5;
+            const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.42, h * 0.4, 5), mCapMat);
+            cap.position.y = h * 0.82;
+            grp.add(body, cap);
+            // Margine sicuro: raggio della base + distanza extra fuori dalla pista
+            const safeX = TRACK_HALF_WIDTH + r + 14 + Math.random() * 30;
+            grp.position.set(side * safeX, 0, -i * 15 - 15);
+            grp.userData.safeX = safeX;
+            grp.userData.side = side;
+            scene.add(grp);
+            mountains.push(grp);
+        }
+
+        // Neve leggera 3D (particelle)
+        const snowCount = 320;
+        const snowGeo = new THREE.BufferGeometry();
+        const snowPos = new Float32Array(snowCount * 3);
+        for (let i = 0; i < snowCount; i++) {
+            snowPos[i * 3] = (Math.random() - 0.5) * 46;
+            snowPos[i * 3 + 1] = Math.random() * 16;
+            snowPos[i * 3 + 2] = -Math.random() * 65;
+        }
+        snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
+        const snowPoints = new THREE.Points(
+            snowGeo,
+            new THREE.PointsMaterial({ color: 0xffffff, size: 0.22, transparent: true, opacity: 0.82 })
+        );
+        scene.add(snowPoints);
+
+        // ============================================================
+        // ATTREZZATURA IN SOGGETTIVA (SCI O SNOWBOARD ATTACCATI ALLA CAMERA)
+        // ============================================================
+        const povGearGroup = new THREE.Group();
+        camera.add(povGearGroup);
+        scene.add(camera);
+
+        // Gruppo SCI (due punte parallele + bastoncini)
+        const skiGroup = new THREE.Group();
+        const skiBodyMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, flatShading: true });
+        const skiTipMat = new THREE.MeshStandardMaterial({ color: 0xef4444, flatShading: true });
+        const skiStripeMat = new THREE.MeshStandardMaterial({ color: 0xfbbf24, flatShading: true });
+
+        [-0.36, 0.36].forEach(offsetX => {
+            const single = new THREE.Group();
+            const plank = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 1.55), skiBodyMat);
+            plank.position.set(0, 0, -0.3);
+            const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 1.1), skiStripeMat);
+            stripe.position.set(0, 0.005, -0.25);
+            const tip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, 0.38), skiTipMat);
+            tip.position.set(0, 0.09, -1.2);
+            tip.rotation.x = 0.52;
+            single.add(plank, stripe, tip);
+            single.position.set(offsetX, -1.18, -1.35);
+            skiGroup.add(single);
+        });
+        // Bastoncini laterali
+        const poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, flatShading: true });
+        [-0.78, 0.78].forEach((px, i) => {
+            const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 1.25, 5), poleMat);
+            pole.position.set(px, -0.78, -0.95);
+            pole.rotation.set(0.7, 0, i === 0 ? -0.28 : 0.28);
+            skiGroup.add(pole);
+        });
+        povGearGroup.add(skiGroup);
+
+        // Gruppo SNOWBOARD (punta della tavola di traverso in basso)
+        const boardGroup = new THREE.Group();
+        const boardDeck = new THREE.Mesh(
+            new THREE.BoxGeometry(0.95, 0.055, 1.25),
+            new THREE.MeshStandardMaterial({ color: 0x1e293b, flatShading: true })
+        );
+        const boardTip = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.47, 0.47, 0.055, 6),
+            new THREE.MeshStandardMaterial({ color: 0xf59e0b, flatShading: true })
+        );
+        boardTip.position.set(0, 0.09, -0.62);
+        boardTip.rotation.x = 0.35;
+        const boardStripe = new THREE.Mesh(
+            new THREE.BoxGeometry(0.28, 0.06, 1.1),
+            new THREE.MeshStandardMaterial({ color: 0x38bdf8, flatShading: true })
+        );
+        boardGroup.add(boardDeck, boardTip, boardStripe);
+        boardGroup.position.set(0, -1.18, -1.45);
+        boardGroup.rotation.y = 0.22; // leggera postura carving
+        boardGroup.visible = false;
+        povGearGroup.add(boardGroup);
+
+        function applyGearVisibility() {
+            skiGroup.visible = gear === 'ski';
+            boardGroup.visible = gear === 'board';
+        }
+
+        // ============================================================
+        // FABBRICHE OGGETTI 3D LOW-POLY (Gate, Pini, Rocce, Sciatori, Frane, Rampe)
+        // ============================================================
+        let gates = [];
+        let obstacles = [];
+        let ramps = [];
+        let spawnTimerGate = 0;
+        let spawnTimerObs = 0;
+        let spawnTimerRamp = 0;
+
+        function createTreeMesh() {
+            const grp = new THREE.Group();
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.26, 0.36, 1.4, 5),
+                new THREE.MeshStandardMaterial({ color: 0x5c4033, flatShading: true })
+            );
+            trunk.position.y = 0.7;
+            const l1 = new THREE.Mesh(
+                new THREE.ConeGeometry(1.7, 3.0, 6),
+                new THREE.MeshStandardMaterial({ color: 0x166534, flatShading: true })
+            );
+            l1.position.y = 2.6;
+            const l2 = new THREE.Mesh(
+                new THREE.ConeGeometry(1.25, 2.4, 6),
+                new THREE.MeshStandardMaterial({ color: 0x15803d, flatShading: true })
+            );
+            l2.position.y = 4.2;
+            const cap = new THREE.Mesh(
+                new THREE.ConeGeometry(0.65, 1.1, 6),
+                new THREE.MeshStandardMaterial({ color: 0xf8fafc, flatShading: true })
+            );
+            cap.position.y = 5.1;
+            grp.add(trunk, l1, l2, cap);
+            return grp;
+        }
+
+        function createRockMesh() {
+            const mesh = new THREE.Mesh(
+                new THREE.DodecahedronGeometry(1.05, 0),
+                new THREE.MeshStandardMaterial({ color: 0x64748b, flatShading: true })
+            );
+            mesh.position.y = 0.65;
+            return mesh;
+        }
+
+        function createLandslideMesh() {
+            const mesh = new THREE.Mesh(
+                new THREE.IcosahedronGeometry(1.35, 0),
+                new THREE.MeshStandardMaterial({ color: 0x78716c, flatShading: true })
+            );
+            mesh.position.y = 1.15;
+            return mesh;
+        }
+
+        function createOtherSkierMesh() {
+            const grp = new THREE.Group();
+            const suitColor = Math.random() > 0.5 ? 0x10b981 : 0x8b5cf6;
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(0.75, 1.05, 0.48),
+                new THREE.MeshStandardMaterial({ color: suitColor, flatShading: true })
+            );
+            body.position.y = 1.05;
+            const head = new THREE.Mesh(
+                new THREE.IcosahedronGeometry(0.32, 0),
+                new THREE.MeshStandardMaterial({ color: 0x1e293b, flatShading: true })
+            );
+            head.position.y = 1.85;
+            const s1 = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 1.7), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+            s1.position.set(-0.24, 0.05, 0);
+            const s2 = s1.clone();
+            s2.position.x = 0.24;
+            grp.add(body, head, s1, s2);
+            return grp;
+        }
+
+        function createGateMesh(halfGap, colorHex) {
+            const grp = new THREE.Group();
+            const poleMat = new THREE.MeshStandardMaterial({ color: colorHex, flatShading: true });
+            const flagMat = new THREE.MeshStandardMaterial({ color: colorHex, flatShading: true, side: THREE.DoubleSide });
+            [-halfGap, halfGap].forEach((ox, i) => {
+                const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.8, 5), poleMat);
+                pole.position.set(ox, 1.9, 0);
+                const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.85), flagMat);
+                flag.position.set(ox + (i === 0 ? 0.6 : -0.6), 3.1, 0);
+                grp.add(pole, flag);
+            });
+            return grp;
+        }
+
+        function createRampMesh() {
+            const geo = new THREE.BoxGeometry(3.8, 0.85, 4.2);
+            const mat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, flatShading: true });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.y = 0.22;
+            mesh.rotation.x = 0.18;
+            return mesh;
+        }
+
+        function spawnGate() {
+            const halfGap = 2.65; // porte più strette per aumentare la sfida
+            const cx = (Math.random() - 0.5) * (TRACK_HALF_WIDTH * 1.32);
+            const colorHex = gatesHit % 2 === 0 ? 0xef4444 : 0x2563eb;
+            const mesh = createGateMesh(halfGap, colorHex);
+            mesh.position.set(cx, 0, -145);
+            scene.add(mesh);
+            gates.push({ mesh, x: cx, halfGap, z: -145, passed: false, missed: false });
+        }
+
+        function spawnObstacle() {
+            const r = Math.random();
+            if (r < 0.34) {
+                const onEdge = Math.random() < 0.55;
+                const side = Math.random() > 0.5 ? 1 : -1;
+                const x = onEdge ? side * (TRACK_HALF_WIDTH - 2.0 - Math.random() * 5.8) : side * (TRACK_HALF_WIDTH + 2 + Math.random() * 14);
+                const mesh = createTreeMesh();
+                mesh.position.set(x, 0, -145);
+                scene.add(mesh);
+                obstacles.push({ kind: 'tree', mesh, x, z: -145, vx: 0 });
+            } else if (r < 0.56) {
+                const x = (Math.random() - 0.5) * (TRACK_HALF_WIDTH * 1.65);
+                const mesh = createRockMesh();
+                mesh.position.set(x, 0.65, -145);
+                scene.add(mesh);
+                obstacles.push({ kind: 'rock', mesh, x, z: -145, vx: 0 });
+            } else if (r < 0.79) {
+                const x = (Math.random() - 0.5) * (TRACK_HALF_WIDTH * 1.4);
+                const mesh = createOtherSkierMesh();
+                mesh.position.set(x, 0, -145);
+                scene.add(mesh);
+                obstacles.push({ kind: 'skier', mesh, x, z: -145, vx: (Math.random() > 0.5 ? 1 : -1) * (5.6 + Math.random() * 4.5) });
+            } else {
+                const fromLeft = Math.random() > 0.5;
+                const x = fromLeft ? -TRACK_HALF_WIDTH - 4 : TRACK_HALF_WIDTH + 4;
+                const mesh = createLandslideMesh();
+                mesh.position.set(x, 1.15, -130);
+                scene.add(mesh);
+                obstacles.push({ kind: 'landslide', mesh, x, z: -130, vx: fromLeft ? (9.5 + Math.random() * 5.5) : -(9.5 + Math.random() * 5.5) });
+            }
+        }
+
+        function spawnRamp() {
+            const x = (Math.random() - 0.5) * (TRACK_HALF_WIDTH * 1.1);
+            const mesh = createRampMesh();
+            mesh.position.set(x, 0.22, -145);
+            scene.add(mesh);
+            ramps.push({ mesh, x, z: -145, used: false });
+        }
+
+        // ============================================================
+        // COLORI CIELO (Giorno -> Tramonto -> Notte -> Alba)
+        // ============================================================
+        function getSkyColors() {
+            const p = (cycleTime % CYCLE_DURATION) / CYCLE_DURATION;
+            const cDay = new THREE.Color(0x93c5fd);
+            const cSunset = new THREE.Color(0xf97316);
+            const cNight = new THREE.Color(0x0f172a);
+            const cDawn = new THREE.Color(0xf472b6);
+            const col = new THREE.Color();
+            let nightFactor = 0;
+
+            if (p < 0.25) {
+                const t = p / 0.25;
+                col.copy(cDay).lerp(cSunset, t);
+                nightFactor = t * 0.2;
+            } else if (p < 0.5) {
+                const t = (p - 0.25) / 0.25;
+                col.copy(cSunset).lerp(cNight, t);
+                nightFactor = 0.2 + t * 0.7;
+            } else if (p < 0.75) {
+                const t = (p - 0.5) / 0.25;
+                col.copy(cNight).lerp(cDawn, t);
+                nightFactor = 0.9 - t * 0.7;
+            } else {
+                const t = (p - 0.75) / 0.25;
+                col.copy(cDawn).lerp(cDay, t);
+                nightFactor = 0.2 - t * 0.2;
+            }
+            return { col, nightFactor, p };
+        }
+
+        // ============================================================
+        // GESTIONE PARTITA
+        // ============================================================
+        function clearWorldEntities() {
+            gates.forEach(g => scene.remove(g.mesh));
+            obstacles.forEach(o => scene.remove(o.mesh));
+            ramps.forEach(r => scene.remove(r.mesh));
+            gates = []; obstacles = []; ramps = [];
+        }
+
+        function showBanner(text) {
+            const el = document.getElementById('status-banner');
+            el.textContent = text;
+            el.classList.remove('hidden');
+            clearTimeout(bannerTimer);
+            bannerTimer = setTimeout(() => el.classList.add('hidden'), 1500);
+        }
+
+        function resetGame() {
+            clearWorldEntities();
+            speed = BASE_SPEED;
+            distance = 0;
+            gatesHit = 0;
+            gatesMissed = 0;
+            recordCelebrated = false;
+
+            player.x = 0; player.vx = 0;
+            player.y = 0; player.vy = 0;
+            player.lean = 0;
+
+            spawnTimerGate = 0.85;
+            spawnTimerObs = 0.32;
+            spawnTimerRamp = 6.5;
+
+            // Pini iniziali ai lati della pista
+            for (let i = 0; i < 16; i++) {
+                const side = i % 2 === 0 ? -1 : 1;
+                const mesh = createTreeMesh();
+                const z = -15 - i * 8;
+                mesh.position.set(side * (TRACK_HALF_WIDTH + 2.5 + Math.random() * 9), 0, z);
+                scene.add(mesh);
+                obstacles.push({ kind: 'tree', mesh, x: mesh.position.x, z, vx: 0 });
+            }
+
+            applyGearVisibility();
+            document.getElementById('hud-dist').textContent = '0';
+            document.getElementById('hud-gates').textContent = '0';
+            document.getElementById('hud-missed').textContent = '0';
+            document.getElementById('hud-best').textContent = bestDistance;
+            document.getElementById('start-best').textContent = bestDistance;
+        }
+
+        function startGame() {
+            ensureAudio();
+            resetGame();
+            document.getElementById('start-screen').classList.add('hidden');
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('hud').classList.remove('hidden');
+            gameState = 'playing';
+        }
+
+        function triggerGameOver(reason) {
+            if (gameState !== 'playing') return;
+            gameState = 'gameover';
+            updateSkiSound();
+            playTone(200, 62, 0.36, 'sawtooth', 0.11);
+
+            const finalDist = Math.floor(distance);
+            let isNew = false;
+            if (finalDist > bestDistance) {
+                bestDistance = finalDist;
+                isNew = true;
+                try { localStorage.setItem(STORAGE_KEY, String(bestDistance)); } catch (e) {}
+            }
+
+            document.getElementById('hud').classList.add('hidden');
+            document.getElementById('go-title').textContent = reason.includes('gate') ? 'Fuori Gara!' : 'Caduta!';
+            document.getElementById('go-reason').textContent = reason;
+            document.getElementById('go-dist').textContent = finalDist;
+            document.getElementById('go-best').textContent = bestDistance;
+            document.getElementById('go-gates').textContent = gatesHit;
+            document.getElementById('go-new-record').classList.toggle('hidden', !isNew);
+            document.getElementById('start-best').textContent = bestDistance;
+            document.getElementById('gameover-screen').classList.remove('hidden');
+        }
+
+        // ============================================================
+        // EVENTI INPUT
+        // ============================================================
+        document.getElementById('pick-ski').addEventListener('click', () => {
+            gear = 'ski';
+            document.getElementById('pick-ski').classList.add('active');
+            document.getElementById('pick-board').classList.remove('active');
+            applyGearVisibility();
+        });
+        document.getElementById('pick-board').addEventListener('click', () => {
+            gear = 'board';
+            document.getElementById('pick-board').classList.add('active');
+            document.getElementById('pick-ski').classList.remove('active');
+            applyGearVisibility();
+        });
+        document.getElementById('btn-start').addEventListener('click', startGame);
+        document.getElementById('btn-restart').addEventListener('click', startGame);
+        document.getElementById('btn-mute').addEventListener('click', () => {
+            muted = !muted;
+            document.getElementById('btn-mute').textContent = muted ? '🔇' : '🔊';
+            updateSkiSound();
+        });
+
+        function doJump() {
+            if (gameState !== 'playing') return;
+            if (player.y <= 0.05) {
+                player.vy = 11.5;
+                playTone(280, 560, 0.14, 'triangle', 0.08);
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+            if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'KeyW') {
+                e.preventDefault();
+                if (gameState === 'gameover') startGame();
+                else doJump();
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+            if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+        });
+
+        const bindHold = (id, keyName) => {
+            const el = document.getElementById(id);
+            el.addEventListener('pointerdown', (e) => { e.preventDefault(); keys[keyName] = true; });
+            el.addEventListener('pointerup', () => { keys[keyName] = false; });
+            el.addEventListener('pointercancel', () => { keys[keyName] = false; });
+            el.addEventListener('pointerleave', () => { keys[keyName] = false; });
+        };
+        bindHold('touch-left', 'left');
+        bindHold('touch-right', 'right');
+        document.getElementById('touch-jump').addEventListener('pointerdown', (e) => { e.preventDefault(); doJump(); });
+
+        // ============================================================
+        // LOOP PRINCIPALE
+        // ============================================================
+        let last = performance.now();
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - last) / 1000, 0.05);
+            last = now;
+
+            cycleTime += dt;
+            const sky = getSkyColors();
+            scene.background = sky.col;
+            scene.fog.color.copy(sky.col);
+            sunLight.intensity = 1.15 - sky.nightFactor * 0.65;
+            hemiLight.intensity = 1.0 - sky.nightFactor * 0.45;
+            const sunAngle = sky.p * Math.PI * 2;
+            sunDisc.position.set(Math.sin(sunAngle) * 55, 22 + Math.cos(sunAngle) * 20, -145);
+
+            // Neve 3D che scende
+            const sp = snowGeo.attributes.position;
+            for (let i = 0; i < snowCount; i++) {
+                let y = sp.getY(i) - dt * 3.8;
+                let z = sp.getZ(i) + dt * (gameState === 'playing' ? speed * 0.65 : 8);
+                if (y < 0) y = 16;
+                if (z > 4) z = -65;
+                sp.setY(i, y);
+                sp.setZ(i, z);
+            }
+            sp.needsUpdate = true;
+
+            if (gameState === 'playing') {
+                // Accelerazione dolce e progressiva (più spinta e tetto più alto)
+                speed = Math.min(MAX_SPEED, speed + dt * 1.45);
+                distance += speed * dt * 0.45;
+
+                if (!recordCelebrated && bestDistance > 0 && distance > bestDistance) {
+                    recordCelebrated = true;
+                    showBanner('NUOVO RECORD!');
+                    playTone(523, 1046, 0.25, 'triangle', 0.1);
+                }
+
+                // Sterzata fluida ed elegante (leggermente meno reattiva ad alta velocità)
+                const dir = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+                player.vx += (dir * 16.0 - player.vx) * Math.min(1, dt * 6.2);
+                player.x += player.vx * dt;
+                player.x = Math.max(-TRACK_HALF_WIDTH + 1.2, Math.min(TRACK_HALF_WIDTH - 1.2, player.x));
+                player.lean += ((-player.vx / 16.0) * 0.13 - player.lean) * Math.min(1, dt * 8.5);
+
+                // Salto & gravità
+                if (player.y > 0 || player.vy > 0) {
+                    player.vy -= 27.5 * dt;
+                    player.y += player.vy * dt;
+                    if (player.y <= 0) { player.y = 0; player.vy = 0; }
+                }
+
+                // Camera in soggettiva + movimento realistico di sci/snowboard
+                camera.position.set(player.x, player.baseEyeY + player.y, 0);
+                camera.rotation.z = player.lean;
+                camera.rotation.x = -0.09 + (player.y > 0 ? player.vy * 0.012 : 0);
+
+                // Inclinazione/carving dell'attrezzatura in basso
+                povGearGroup.rotation.y = -player.vx * 0.022;
+                povGearGroup.position.y = Math.sin(now * 0.015) * (player.y > 0 ? 0.01 : 0.025);
+
+                // Spawn
+                spawnTimerGate -= dt;
+                if (spawnTimerGate <= 0) {
+                    spawnGate();
+                    spawnTimerGate = Math.max(1.25, 2.35 - (speed - BASE_SPEED) / 55);
+                }
+                spawnTimerObs -= dt;
+                if (spawnTimerObs <= 0) {
+                    spawnObstacle();
+                    spawnTimerObs = Math.max(0.18, 0.45 - (speed - BASE_SPEED) / 95);
+                }
+                spawnTimerRamp -= dt;
+                if (spawnTimerRamp <= 0) {
+                    spawnRamp();
+                    spawnTimerRamp = 8 + Math.random() * 5;
+                }
+
+                // Gate
+                for (let i = gates.length - 1; i >= 0; i--) {
+                    const g = gates[i];
+                    const prevZ = g.z;
+                    g.z += speed * dt;
+                    g.mesh.position.z = g.z;
+                    if (!g.passed && !g.missed && prevZ < -0.5 && g.z >= -0.5) {
+                        if (Math.abs(player.x - g.x) <= g.halfGap + 0.5) {
+                            g.passed = true;
+                            gatesHit++;
+                            distance += 10;
+                            playTone(580, 920, 0.12, 'triangle', 0.08);
+                        } else {
+                            g.missed = true;
+                            gatesMissed++;
+                            playTone(240, 140, 0.2, 'sawtooth', 0.08);
+                            showBanner(`Gate saltato! (${gatesMissed}/${MAX_MISSED_GATES})`);
+                            if (gatesMissed >= MAX_MISSED_GATES) {
+                                triggerGameOver(`Hai saltato ${MAX_MISSED_GATES} gate del Super-G!`);
+                            }
+                        }
+                    }
+                    if (g.z > 8) { scene.remove(g.mesh); gates.splice(i, 1); }
+                }
+
+                // Rampe
+                for (let i = ramps.length - 1; i >= 0; i--) {
+                    const r = ramps[i];
+                    r.z += speed * dt;
+                    r.mesh.position.z = r.z;
+                    if (!r.used && r.z > -1.8 && r.z < 1.2 && player.y < 0.8 && Math.abs(player.x - r.x) < 2.2) {
+                        r.used = true;
+                        player.vy = 16.5;
+                        distance += 18;
+                        showBanner('GRANDE SALTO!');
+                        playTone(360, 820, 0.22, 'triangle', 0.1);
+                    }
+                    if (r.z > 10) { scene.remove(r.mesh); ramps.splice(i, 1); }
+                }
+
+                // Ostacoli
+                for (let i = obstacles.length - 1; i >= 0; i--) {
+                    const o = obstacles[i];
+                    o.z += speed * (o.kind === 'skier' ? 0.7 : 1.0) * dt;
+                    if (o.kind === 'skier') {
+                        o.x += o.vx * dt;
+                        if (o.x > TRACK_HALF_WIDTH - 1.8 || o.x < -TRACK_HALF_WIDTH + 1.8) o.vx *= -1;
+                    } else if (o.kind === 'landslide') {
+                        o.x += o.vx * dt;
+                        o.mesh.rotation.z -= dt * 5;
+                    }
+                    o.mesh.position.x = o.x;
+                    o.mesh.position.z = o.z;
+
+                    if (o.z > -1.2 && o.z < 0.9 && player.y < (o.kind === 'rock' ? 1.2 : 2.3)) {
+                        const hitDist = o.kind === 'landslide' ? 1.65 : 1.3;
+                        if (Math.abs(player.x - o.x) < hitDist) {
+                            const msg = o.kind === 'skier'
+                                ? 'Hai investito un altro sciatore!'
+                                : (o.kind === 'landslide' ? 'Travolto da una frana!' : 'Hai colpito un ostacolo!');
+                            triggerGameOver(msg);
+                        }
+                    }
+                    if (o.z > 10) { scene.remove(o.mesh); obstacles.splice(i, 1); }
+                }
+                // Scorri montagne di sfondo in loop mantenendo sempre la posizione laterale sicura
+                for (const m of mountains) {
+                    m.position.z += speed * 0.22 * dt;
+                    m.position.x = m.userData.side * m.userData.safeX;
+                    if (m.position.z > 20) m.position.z -= 210;
+                }
+
+                updateSkiSound();
+                document.getElementById('hud-dist').textContent = Math.floor(distance);
+                document.getElementById('hud-gates').textContent = gatesHit;
+                document.getElementById('hud-missed').textContent = gatesMissed;
+                document.getElementById('hud-best').textContent = Math.max(bestDistance, Math.floor(distance));
+            } else {
+                // Visuale viva anche nel menu
+                camera.position.set(Math.sin(now * 0.0007) * 1.4, player.baseEyeY + 0.1, 0);
+                camera.rotation.set(-0.09, 0, Math.sin(now * 0.0007) * 0.03);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            resizeRenderer();
+            resetGame();
+            animate(performance.now());
+        };
+    </script>
+</body>
+</html>
