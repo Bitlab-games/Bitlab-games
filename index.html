@@ -159,6 +159,30 @@
         Bitlab Games &bull; AI-assisted prototypes for fun &bull; Expect bugs &amp; rough edges
     </footer>
 
+<footer id="site-footer">
+  <span id="live-visitors">Visitatori online: --</span>
+</footer>
+
+<script>
+  async function aggiornaVisitatori() {
+    const el = document.getElementById('live-visitors');
+    try {
+      // Sostituisci con il tuo endpoint o servizio realtime che restituisce { online: N }
+      const res = await fetch('https://TUO-ENDPOINT/online', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Risposta non valida');
+      const data = await res.json();
+      el.textContent = `Visitatori online: ${data.online ?? 0}`;
+    } catch {
+      el.textContent = 'Visitatori online: non disponibile';
+    }
+  }
+
+  aggiornaVisitatori();
+  setInterval(aggiornaVisitatori, 15000);
+</script>
+
+
+    
     <script>
         const STORAGE_KEY = 'bitlab_games_urls_v2';
         const DEFAULT_GAMES = [
